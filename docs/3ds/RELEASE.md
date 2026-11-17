@@ -85,3 +85,11 @@ any CIA boot. What was verified on the console: direct mode (M6), stereo with bo
 Push `3ds-port` to the fork (`alephone-3ds`), tag the release commit `3ds-v<VERSION>`, push the tag, and create a GitHub
 release on the fork with the zip, the CIA and `SHA256SUMS.txt` (`gh release create ... --repo DashieLashie/alephone-3ds`;
 never against `origin`). The GPL needs the source: the tag on the public fork covers it.
+
+## Published
+
+- **`0.1.0-beta1`** (2026-11-17, user): tag `3ds-v0.1.0-beta1` on `8d8614e4a`, GitHub pre-release
+  https://github.com/DashieLashie/alephone-3ds/releases/tag/3ds-v0.1.0-beta1 with the zip, the CIA and `SHA256SUMS.txt`.
+  Rebuilt from that commit: `alephone.elf` / `.3dsx` byte-identical to the console-tested build (`815b886eb`); the CIA's
+  checksum differs (makerom metadata). Banner sound: still the 1 s of silence; chime candidates A-D (generators in
+  `build/release/chimes/`, not in git) wait for the user's choice for a later release.
