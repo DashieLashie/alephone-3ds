@@ -2143,7 +2143,7 @@ lines beside the M9 rows.
 **Record** in `PERF.md` "Stage 10 M9 fix — console": step 1's reading (it decides the sky fix: ask the user before building it), step
 2's look, step 3's figures, F/G/H/J as M9's runbook says; tag `port-stage10-M9b` only when both defects are fixed and the console agrees.
 
-## U1 console check (the deeper sky in stereo 3D; ~25 min, 8 launches plus the bench; when the user is at the console)
+## U1 console check (the deeper sky in stereo 3D; ~30 min, 9 launches plus the bench; when the user is at the console)
 
 **Not run yet** (written 2026-11-21 with the U1 build, branch `3ds-ux1`; spec `CITRO3D_DESIGN.md` section 7 "U1 - deeper sky", results
 `PERF.md` "UX1 U1 - deeper sky"). Question: how far back should the sky sit? Since the M9 fix it shifts `0.969 P` (5.8 px per eye
@@ -2164,14 +2164,19 @@ sky now **reads as behind the farthest walls** and how far back is enough, (d) t
 (no strip: `stereo_sky_edge` is on). Slider at half as well (everything scales linearly). **Record** the user's words per value, the
 chosen default, and `stereo final` `sky_sets` / `max` and `replay_discards 0` from each log.
 
-**2. Controls** (2 launches, ~6 min): `u1-console-bleed.cfg` (`stereo_land_w 16777216` + `stereo_gaps 1` + `stereo_sky 130`: the sky's
+**2. Controls** (3 launches, ~8 min). (a) `u1-console-bleed.cfg` (`stereo_land_w 16777216` + `stereo_gaps 1` + `stereo_sky 130`: the sky's
 vertices carry `w = 2^24` again, so **a magenta sky is expected**, as 2026-11-15; if the sky is drawn, the new draw path masked the
-control and the next step is to look at why) and `u1-console-noedge-s150.cfg` (`stereo_sky 150`, `stereo_sky_edge 0`: **an edge strip
-is expected** beside landscapes at the view's left/right edge: line a sky/wall seam up with the edge, one eye closed; the control for the
-widened landscape strips).
+control and the next step is to look at why). (b) **The edge control, objective** (no eye-balling needed): `debug-perf-L0` (the L0 start
+view, sky at both upper corners) with `u1-console-noedge-s150.cfg` then `u1-console-edge-s150.cfg` as `debug-c3d` (both `stereo_sky 150`,
+slider forced to 100, fill 0, `stereo_gaps 1`; they differ only in `stereo_sky_edge 0` / `1`). Read the log's `[c3d] stereo_gaps:` lines
+(`edge columns E, ... edge8 F`: E counts the outer `stereo_gap_margin` = 11 columns at 150, F the fixed 8). **Pass:** the counts reproduce the
+Azahar ratio, about **87 per sample without the widened strip against about 6 with it** (`edge8`, the fixed 8-column count: 83 against 2; Azahar, `PERF.md` "UX1 U1"; a hitch every 30th
+stereo frame is expected). Visible, if one looks: with `stereo_sky_edge 0` a strip about **3 px wide per eye** at full slider (9 px sky shift
+against the 6 px strip) of the clear colour (magenta) at the view's edge over the sky's rows, left eye at the right edge and the right eye at
+the left edge; with `1` none.
 
 **3. T1** (1 launch, ~3 min): `u1-console-t1.cfg` (`stereo_cal`, `stereo_sky 130`, six quads; sixth = a landscape-keyed quad whose
-shift is `e * P * s` exactly). **Pass:** 30 lines `stereo_cal: tex L 6/6 R 6/6 fb L 6/6 R 6/6` and `cal_frames=30 cal_complete=30`. This is
+shift is `e * P * s` exactly). **Slider up (3D mode), or the fb counts stay 0** (the framebuffer check only counts in 3D mode with distinct buffers; `stereo_cal` forces P = 8 whatever the slider says, but the check needs the barrier on). **Pass:** 30 lines `stereo_cal: tex L 6/6 R 6/6 fb L 6/6 R 6/6` and `cal_frames=30 cal_complete=30`. This is
 the first hardware run of `w0' = 0` in the uniform (**UNVERIFIED on hardware**: R1's open question 5); if it fails, read which quad.
 
 **4. The bench @60** (1 launch per level, L0 / L6 / L20): `u1-console-bench-s130.cfg` (`quiet 1`, stereo defaults, `stereo_sky 130`) with

@@ -5674,6 +5674,14 @@ static void test_m9_fix_core()
 	CHECK(stereo_edge_px_land(96, 130) == 8 && stereo_edge_px_land(96, 133) == 8 && stereo_edge_px_land(96, 134) == 9 && stereo_edge_px_land(96, 150) == 9);
 	CHECK(stereo_edge_px_land(96, 400) == 24 && stereo_edge_px_land(0, 150) == 0 && stereo_edge_px_land(100, 100) == 7);
 	CHECK(stereo_edge_px_land(96, 0) == stereo_edge_px(96, 100));
+	// U1 critic minor 4: the stereo_gaps margin is the old floor form stereo_k / 16 + 2 up to stereo_sky 100 for every stereo_k
+	// (k = 100: 8, where the sky's strip width would make it 9), and the sky's strip width + 2 above
+	CHECK(stereo_gap_margin(96, 0) == 8 && stereo_gap_margin(96, 100) == 8 && stereo_gap_margin(96, 101) == 9);
+	CHECK(stereo_gap_margin(96, 115) == 9 && stereo_gap_margin(96, 130) == 10 && stereo_gap_margin(96, 150) == 11);
+	CHECK(stereo_gap_margin(100, 0) == 8 && stereo_gap_margin(100, 100) == 8 && stereo_gap_margin(100, 130) == 11);
+	CHECK(stereo_gap_margin(0, 0) == 2 && stereo_gap_margin(17, 0) == 3);
+	for (unsigned k = 0; k <= 512; k += 7)
+		CHECK(stereo_gap_margin(k, 0) == static_cast<int>(k / 16) + 2 && stereo_gap_margin(k, 100) == stereo_gap_margin(k, 0));
 	for (unsigned sky = 0; sky <= 400; ++sky)   // never narrower than the sky's shift at slider 1, K * s = 6 s
 		CHECK(stereo_edge_px_land(96, sky) >= 6.0 * sky / 100.0 - 1e-9 && stereo_edge_px_land(96, sky) >= 6);
 	{

@@ -154,6 +154,11 @@ int stereo_edge_px_land(unsigned stereo_k, unsigned stereo_sky)
 	return static_cast<int>((stereo_k * pct + 1599) / 1600);
 }
 
+int stereo_gap_margin(unsigned stereo_k, unsigned stereo_sky)
+{
+	return stereo_sky <= 100 ? static_cast<int>(stereo_k / 16) + 2 : stereo_edge_px_land(stereo_k, stereo_sky) + 2;
+}
+
 bool stereo_edge_strip(const Point2* v, int n, int i, int w, int b, int ylo, int yhi, Point2 out[4], const double* ys)
 {
 	if (n < 3 || b <= 0)

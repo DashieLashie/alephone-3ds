@@ -153,7 +153,7 @@ struct CompositeCounters
 	unsigned long long stereo_diff_px = 0, stereo_alpha_px = 0;
 	// M9 part 2: stereo_cal frames checked and complete (all 20 positions right), stereo_gaps samples, their sum and maximum
 	unsigned cal_frames = 0, cal_ok = 0, gap_samples = 0, gap_max = 0;
-	unsigned long long gap_sum = 0, gap_edge_sum = 0;
+	unsigned long long gap_sum = 0, gap_edge_sum = 0, gap_edge8_sum = 0;
 	unsigned gap_int_max = 0;
 } s_cn;
 // M9: this frame's view was drawn for two eyes (stereo_frame_set), consumed by the composite.
@@ -1148,29 +1148,35 @@ bool present_composite(const Config& cfg, unsigned n, bool trace)
 		if (t)
 		{
 			// gap = the magenta pixels of the view; edge = those in the outer margin columns (the view's own left and right
-			// edges, where a shifted eye has nothing to show whatever the content: stereo_k / 16 + 2 columns each side), interior = the rest
-			// (the strips beside vertical depth edges, design 7, M9 "The gap fill").
-			unsigned gap = 0, edge = 0;
+			// edges, where a shifted eye has nothing to show whatever the content: stereo_gap_margin columns each side, which is
+			// stereo_k / 16 + 2 up to stereo_sky 100 and the sky's strip width + 2 above), interior = the rest (the strips beside
+			// vertical depth edges, design 7, M9 "The gap fill"). edge8 = the same count over the fixed margin stereo_k / 16 + 2
+			// whatever stereo_sky is (U1 gate 3: the margin must not confound a comparison between stereo_sky values).
+			unsigned gap = 0, edge = 0, edge8 = 0;
 			const int vw = view_width(), vh = view_height();
-			const int margin = stereo_edge_px_land(cfg.stereo_k, cfg.stereo_sky) + 2;   // U1: the sky's shift reaches s * K
+			const int margin = stereo_gap_margin(cfg.stereo_k, cfg.stereo_sky);
+			const int margin8 = static_cast<int>(cfg.stereo_k / 16) + 2;
 			for (int y = 0; y < vh; ++y)
 				for (int x = 0; x < vw; ++x)
 				{
 					const bool m = (t[static_cast<size_t>(y) * vw + x] & 0xFFFFFFu) == 0xFF00FFu;
 					gap += m;
 					edge += m && (x < margin || x >= vw - margin);
+					edge8 += m && (x < margin8 || x >= vw - margin8);
 				}
 			++s_cn.gap_samples;
 			s_cn.gap_sum += gap;
 			s_cn.gap_edge_sum += edge;
+			s_cn.gap_edge8_sum += edge8;
 			if (gap > s_cn.gap_max)
 				s_cn.gap_max = gap;
 			if (gap - edge > s_cn.gap_int_max)
 				s_cn.gap_int_max = gap - edge;
-			printf("[c3d] stereo_gaps: present %u: gap_px=%u (edge columns %u, interior %u) of %dx%d (so far avg %.1f max %u, "
-			       "interior avg %.1f max %u, over %u samples)\n", s_present, gap, edge, gap - edge, vw, vh,
+			printf("[c3d] stereo_gaps: present %u: gap_px=%u (edge columns %u, interior %u, edge8 %u) of %dx%d (so far avg %.1f max %u, "
+			       "interior avg %.1f max %u, edge8 avg %.1f, over %u samples)\n", s_present, gap, edge, gap - edge, edge8, vw, vh,
 			       static_cast<double>(s_cn.gap_sum) / s_cn.gap_samples, s_cn.gap_max,
-			       static_cast<double>(s_cn.gap_sum - s_cn.gap_edge_sum) / s_cn.gap_samples, s_cn.gap_int_max, s_cn.gap_samples);
+			       static_cast<double>(s_cn.gap_sum - s_cn.gap_edge_sum) / s_cn.gap_samples, s_cn.gap_int_max,
+			       static_cast<double>(s_cn.gap_edge8_sum) / s_cn.gap_samples, s_cn.gap_samples);
 		}
 	}
 	bool burst = false;
@@ -1359,7 +1365,7 @@ void present_free()
 		       "vram_free_kib=%lu fade_quads=%u fade_passes=%u fade_noise=%u fade_restores=%u fade_checks=%u fade_bad=%u "
 		       "fade_min_within_2=%.3f%% fade_max=%u fade_unchecked=%u fade_quirk_px=%llu stereo_composites=%u "
 		       "stereo_checks=%u stereo_check_bad=%u stereo_check_skipped=%u stereo_diff_px=%llu stereo_alpha_px=%llu "
-		       "cal_frames=%u cal_complete=%u gap_samples=%u gap_avg=%.1f gap_max=%u gap_interior_avg=%.1f gap_interior_max=%u "
+		       "cal_frames=%u cal_complete=%u gap_samples=%u gap_avg=%.1f gap_max=%u gap_interior_avg=%.1f gap_interior_max=%u gap_edge8_avg=%.1f "
 		       "(at exit, before the release)\n",
 		       s_cn.composites, s_cn.band_quads, s_cn.not_checkable, s_cn.audits, s_cn.leaks, s_cn.checks, s_cn.check_bad,
 		       s_cn.check_big, s_cn.check_skipped, s_cn.check_min_within, s_cn.check_max[0], s_cn.check_max[1],
@@ -1370,7 +1376,7 @@ void present_free()
 		       s_cn.stereo_alpha_px, s_cn.cal_frames, s_cn.cal_ok, s_cn.gap_samples,
 		       s_cn.gap_samples ? static_cast<double>(s_cn.gap_sum) / s_cn.gap_samples : 0.0, s_cn.gap_max,
 		       s_cn.gap_samples ? static_cast<double>(s_cn.gap_sum - s_cn.gap_edge_sum) / s_cn.gap_samples : 0.0,
-		       s_cn.gap_int_max);
+		       s_cn.gap_int_max, s_cn.gap_samples ? static_cast<double>(s_cn.gap_edge8_sum) / s_cn.gap_samples : 0.0);
 	free(s_check_ref);
 	s_check_ref = nullptr;
 	if (s_staging)

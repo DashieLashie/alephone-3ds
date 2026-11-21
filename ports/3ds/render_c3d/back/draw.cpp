@@ -130,8 +130,9 @@ struct Counters
 	// M9: view frames begun for two eyes, passes drawn (all, the streamed one included), replayed draws, the draw list's
 	// high-water mark, replay discards by reason, right-texture clears
 	unsigned stereo_frames = 0, passes = 0, replay_draws = 0, recs_max = 0, recs_cap = 0, r_clears = 0, r_copies = 0;
-	// U1: sky uniform switches (to the sky value, and back at a non-landscape draw or the end of a pass): total, this frame's, the
-	// largest frame's
+	// U1: sky uniform WRITES (C3D_FVUnifSet calls, not changes the GPU sees: to the sky value, back at a non-landscape draw, and the
+	// base value restored at the end of a pass that ended on a sky draw; the end-of-pass restores are kept as defence, the next
+	// pass sets its base value anyway): total, this frame's, the largest frame's
 	unsigned sky_sets = 0, sky_sets_frame = 0, sky_sets_max = 0;
 	unsigned replay_discards[static_cast<int>(DiscardReason::kCount)] = {};
 } s_n;

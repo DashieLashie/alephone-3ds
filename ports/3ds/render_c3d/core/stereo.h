@@ -78,6 +78,10 @@ int stereo_edge_px(unsigned stereo_k, unsigned stereo_near);
 // the ordinary landscape shift is below P): ceil(K * max(1, s)), K = stereo_k / 16. With stereo_sky 0 it is 6 at the defaults,
 // 7 / 8 / 9 at 115 / 130 / 150.
 int stereo_edge_px_land(unsigned stereo_k, unsigned stereo_sky);
+// The test's "edge columns" margin (stereo_gaps): the view's outer columns where a shifted eye has nothing to show whatever the
+// content. stereo_k / 16 + 2 (floor; M9 fix's form, 8 at the default) up to stereo_sky 100; above it the sky's strip width
+// stereo_edge_px_land + 2 (a sky shift beyond K). So "unchanged at stereo_sky 0" holds for every stereo_k.
+int stereo_gap_margin(unsigned stereo_k, unsigned stereo_sky);
 
 // The strip that continues a clockwise (y-down) polygon past the edge i -> i+1 when that edge lies on the view's left
 // (x == 0) or right (x == w) edge: out = {A, A', B', B}, clockwise, A' and B' at x = -b or w + b. Their y: ys[0] / ys[1]
