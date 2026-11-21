@@ -1115,7 +1115,16 @@ void update_interface_display(
 		draw_powered_by_aleph_one(game_state.highlighted_main_menu_item == iAbout);
 	}
 
+#ifdef A1_PLATFORM_3DS
+	// The bottom-screen main menu (docs/3ds/MENU.md): this present keeps the bottom screen, then the menu draws there.
+	if (game_state.state == _display_main_menu)
+		a1_3ds::menu_frame_begin();
+#endif
 	draw_intro_screen();
+#ifdef A1_PLATFORM_3DS
+	if (game_state.state == _display_main_menu)
+		a1_3ds::menu_frame_end();
+#endif
 }
 
 extern bool first_frame_rendered;
@@ -1316,6 +1325,10 @@ extern void set_about_alephone_rect(int width, int height);
 
 static void draw_powered_by_aleph_one(bool pressed)
 {
+#ifdef A1_PLATFORM_3DS
+	if (a1_3ds::main_menu_custom())
+		return;   // the bottom-screen menu has an ABOUT entry (docs/3ds/MENU.md)
+#endif
 	if (!powered_by_alephone_surface[0])
 	{
 		SDL_RWops *rw = SDL_RWFromConstMem(powered_by_alephone_bmp, sizeof(powered_by_alephone_bmp));
@@ -2516,6 +2529,10 @@ static void draw_button(
 	short index, 
 	bool pressed)
 {
+#ifdef A1_PLATFORM_3DS
+	if (a1_3ds::main_menu_custom())
+		return;   // no buttons on the top screen: the menu is on the bottom one (docs/3ds/MENU.md)
+#endif
 	if (index == _about_alephone_rect)
 	{
 		draw_powered_by_aleph_one(pressed);

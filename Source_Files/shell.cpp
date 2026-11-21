@@ -1432,6 +1432,10 @@ static void process_game_key(const SDL_Event &event)
 
 static void process_event(const SDL_Event &event)
 {
+#ifdef A1_PLATFORM_3DS
+	if (a1_3ds::menu_event(event))
+		return;   // a choice on the bottom-screen main menu (docs/3ds/MENU.md)
+#endif
 	switch (event.type) {
 	case SDL_MOUSEMOTION:
 		if (get_game_state() == _game_in_progress)

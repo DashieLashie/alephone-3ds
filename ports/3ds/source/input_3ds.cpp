@@ -58,6 +58,12 @@ double elapsed_ms();
 void save_screens(const std::string& tag);
 // source/bottom_3ds.cpp
 void bottom_force_redraw();
+// source/menu_3ds.cpp (docs/3ds/MENU.md)
+bool menu_frame_active();
+void menu_bottom_lost();
+void menu_force_redraw();
+bool menu_button(int controller_button);
+bool menu_touch(int phase, float tx, float ty);
 
 // Defined below, outside the anonymous namespace; a1_3ds_platform.cpp declares them
 // again for error_screen() (docs/3ds/CITRO3D_DESIGN.md 5.6.2 a). They keep libctru's
@@ -444,6 +450,13 @@ void log_event(const SDL_Event& e)
 // --- Touch screen ---------------------------------------------------------------
 
 bool s_touch_look = false;
+bool s_menu_owns = false;          // the bottom-screen main menu holds the bottom screen (docs/3ds/MENU.md)
+
+bool menu_button_is_ours(int b)
+{
+	return b == SDL_CONTROLLER_BUTTON_DPAD_UP || b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ||
+	       b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT || b == SDL_CONTROLLER_BUTTON_A;
+}
 bool s_finger_down = false;        // a finger is down and being tracked
 bool s_pointer_button = false;     // Pointer mode sent a button-down not yet released
 bool s_touch_blocked = false;      // ignore touches until the finger is lifted
@@ -532,13 +545,26 @@ void handle_finger(const SDL_TouchFingerEvent& f, Uint32 type)
 
 	if (type == SDL_FINGERUP)
 	{
+		const bool was_down = s_finger_down;
 		s_finger_down = false;
 		s_touch_blocked = false;
 		release_pointer(w);
+		if (s_menu_owns && was_down)
+			menu_touch(2, tx, ty);
 		return;
 	}
 	if (s_touch_blocked || !w)
 		return;
+	// The bottom-screen main menu (docs/3ds/MENU.md): taps choose its entries.
+	if (s_menu_owns && !s_touch_look)
+	{
+		if (type == SDL_FINGERDOWN)
+			s_finger_down = true;
+		else if (!s_finger_down)
+			return;
+		menu_touch(type == SDL_FINGERDOWN ? 0 : 1, tx, ty);
+		return;
+	}
 	if (type == SDL_FINGERDOWN)
 	{
 		s_finger_down = true;
@@ -621,6 +647,11 @@ int SDLCALL event_filter(void*, SDL_Event* e)
 		case SDL_FINGERUP:
 			handle_finger(e->tfinger, e->type);
 			return 0;   // the engine does not use finger events
+		case SDL_CONTROLLERBUTTONDOWN:
+			// The bottom-screen main menu moves its own cursor (docs/3ds/MENU.md).
+			return s_menu_owns && menu_button(e->cbutton.button) ? 0 : 1;
+		case SDL_CONTROLLERBUTTONUP:
+			return s_menu_owns && menu_button_is_ours(e->cbutton.button) ? 0 : 1;
 		default:
 			return 1;
 	}
@@ -686,6 +717,8 @@ void on_resume(const char* why)
 	bottom_redraw();
 	if (s_bottom_game)
 		bottom_force_redraw();   // the HOME menu may have replaced the bottom screen
+	if (s_menu_owns)
+		menu_force_redraw();
 }
 
 // Called by libctru inside aptMainLoop() (SDL_PumpEvents() on the main
@@ -1087,7 +1120,10 @@ void __wrap_hidScanInput(void)
 	{
 		s_dsp_notice = DspNotice::Showing;
 		printf("[3ds] +%.1f ms: showing the no-sound (DSP) notice on the bottom screen\n", elapsed_ms());
-		bottom_redraw();
+		if (s_menu_owns)
+			bottom_game(false);   // the notice goes before the bottom-screen menu (and redraws)
+		else
+			bottom_redraw();
 	}
 	else if (s_dsp_notice == DspNotice::Showing &&
 	         (((__real_hidKeysDown() | s.down) & ~KEY_TOUCH) || ((hidKeysHeld() | held) & KEY_TOUCH)))
@@ -1254,6 +1290,20 @@ bool app_suspended()
 
 void bottom_game(bool game)
 {
+	// The bottom-screen main menu (docs/3ds/MENU.md): its own repaint keeps the
+	// screen; anything else takes it back from the menu.
+	if (!game && menu_frame_active())
+		return;
+	if (s_menu_owns)
+	{
+		s_menu_owns = false;
+		menu_bottom_lost();
+		if (game)
+		{
+			bottom_force_redraw();   // the HUD and map over the menu's picture
+			return;
+		}
+	}
 	if (game == s_bottom_game || !s_console_out)
 		return;
 	if (game)
@@ -1272,6 +1322,22 @@ void bottom_game(bool game)
 	}
 	if (s_debug_input)
 		log_input("bottom screen: %s", game ? "game" : "legend");
+}
+
+// The bottom-screen main menu takes the screen (game mode: double-buffered,
+// presented with present_bottom()). Not over the no-sound notice, the
+// debug-input log or an error screen.
+bool bottom_take_for_menu()
+{
+	if (!s_console_out || s_error_screen_active || s_dsp_notice == DspNotice::Showing || s_debug_input)
+		return false;
+	if (!s_bottom_game)
+	{
+		s_bottom_game = true;
+		gfxSetDoubleBuffering(GFX_BOTTOM, true);
+	}
+	s_menu_owns = true;
+	return true;
 }
 
 bool bottom_is_game()

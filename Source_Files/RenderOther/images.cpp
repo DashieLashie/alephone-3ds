@@ -62,6 +62,9 @@ Jul 31, 2002 (Loren Petrich)
 #include "OGL_Blitter.h"
 #include "screen_definitions.h"
 #include "Plugins.h"
+#ifdef A1_PLATFORM_3DS
+#include "a1_3ds_platform.h"	// menu_top_picture(): docs/3ds/MENU.md
+#endif
 
 
 // Constants
@@ -1403,6 +1406,14 @@ static bool m1_draw_full_screen_pict_resource_from_images(int pict_resource_numb
 
 void draw_full_screen_pict_resource_from_images(int pict_resource_number)
 {
+#ifdef A1_PLATFORM_3DS
+	// The main menu's picture with its buttons filled in (docs/3ds/MENU.md).
+	if (auto clean = a1_3ds::menu_top_picture(pict_resource_number))
+	{
+		draw_picture_surface(clean);
+		return;
+	}
+#endif
 	if (m1_draw_full_screen_pict_resource_from_images(pict_resource_number))
 		return;
     

@@ -75,6 +75,7 @@ reserved there for the engine hooks of M6 and M8, and are now used).
 | 48 | `Source_Files/Misc/preferences.cpp`, `preferences.h` (`A1_RENDER_C3D=ON` builds only) | stage 10 M8: the Renderer preference (Software / GPU (experimental)) | none |
 | 49 | `ports/3ds/source/video_3ds.cpp`, `a1_3ds_platform.cpp`, `profile_3ds.cpp`, `include/a1_3ds_profile.h`, `CMakeLists.txt`, `render_c3d/` (new port files, no upstream edit; `A1_RENDER_C3D=ON` builds only) | stage 10 P1: citro3d owns the top screen, GPU present | none (the CPU present stays as `debug-c3d` `present cpu` and in the default build) |
 | 56 | `Source_Files/Misc/preferences.cpp` | Brightness removed: no dialog entry, the level pinned to the default | **Brightness** (the console's backlight replaces it) |
+| 57 | `Source_Files/Misc/interface.cpp`, `RenderOther/images.cpp`, `shell.cpp` | UX1 U2: the bottom-screen main menu's hooks (repaint bracket, no top highlight or badge, the cleaned picture, the menu's choice event) | the main menu's buttons and the Aleph One badge on the top screen (M2, Infinity, M1; other scenarios unchanged) |
 
 The complete list of stubs and lost functionality, including items not tied
 to a source patch (libsndfile codecs, Lua/newlib behaviour), is the table in
@@ -1191,3 +1192,32 @@ stderr 0); `-fsyntax-only` exit 0, 0 diagnostics.
 `scmode_gamma="0"` on the card the game boots, the file reads `scmode_gamma="2"` afterwards, and the Graphics dialog opens
 on Framerate Target with no Brightness row.
 
+## UX1 U2: the bottom-screen main menu (57)
+
+Added 2026-11-21 on branch `3ds-ux1` (UX1, user decisions 2026-11-21: style B; `docs/3ds/MENU.md`,
+`docs/3ds/research/UX1-R2-menu.md`). For Marathon 2, Infinity and Marathon 1 the main menu's buttons move to the bottom
+screen (port code: `ports/3ds/source/menu_3ds.cpp`); the top screen keeps the scenario's picture without them. Every hook
+asks the port first and does nothing for any other scenario (`a1_3ds::main_menu_custom()` false).
+
+57. **Four hooks, all fenced `#ifdef A1_PLATFORM_3DS`.**
+    - `Misc/interface.cpp` `update_interface_display()`: at `_display_main_menu`, `a1_3ds::menu_frame_begin()` before
+      `draw_intro_screen()` and `a1_3ds::menu_frame_end()` after it. The present between them keeps the bottom screen
+      (`MainScreenUpdateRects` calls `bottom_game(false)`, which the port then ignores); `_end` takes the bottom screen and
+      draws the menu when it changed. Every other present (dialogs, credits, chapters, the demo's fades) is outside the bracket
+      and gives the bottom screen back to the legend as before.
+    - `Misc/interface.cpp` `draw_button()` and `draw_powered_by_aleph_one()`: return at once when `main_menu_custom()`. The
+      top screen then shows no pressed button and no badge, from every caller (the 30 Hz repaint, the highlight moves, the
+      click loop, `display_main_menu`).
+    - `RenderOther/images.cpp` `draw_full_screen_pict_resource_from_images()`: for `MAIN_MENU_BASE`, the port's cleaned
+      picture (`a1_3ds::menu_top_picture()`, made once and cached) is drawn with `draw_picture_surface()` instead of the
+      Images file's PICT (or M1's composite). It also spares the 30 Hz repaint the decode of the 32-bit PICT.
+    - `shell.cpp` `process_event()`: `if (a1_3ds::menu_event(event)) return;` first. The port posts a registered SDL user
+      event for a choice (A or a tap, seen in SDL's event filter, where starting a game must not happen); here, in the engine's
+      event loop, it calls `do_menu_item_command(mInterface, item, false)` if the state is still `_display_main_menu` and the
+      item is enabled.
+    The port's cursor replaces the engine's highlight (style B is a grid; the engine's highlight is linear): while the menu
+    holds the bottom screen, `input_3ds.cpp`'s event filter takes D-Pad and A away from the engine.
+
+**Non-3DS check** (2026-11-21, `ppcheck.sh "<the three files>" "<the three files>"`, both volumes): `interface.cpp`
+IDENTICAL, `shell.cpp` IDENTICAL, `images.cpp` **DIFFER: 6 lines, 0 with numbers normalised** (only `__LINE__` shifts;
+110 985 and 104 647 preprocessed lines, stderr 0); `-fsyntax-only` exit 0, 0 diagnostics in all six.

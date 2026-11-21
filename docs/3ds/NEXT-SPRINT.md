@@ -2187,3 +2187,25 @@ the first hardware run of `w0' = 0` in the uniform (**UNVERIFIED on hardware**: 
 **End:** ftpd: delete `/3ds/alephone/debug-c3d`, `/3ds/alephone/debug-perf` and any `screen-c3d-*` files. **Record** in `PERF.md`
 "UX1 U1 - deeper sky" (a "U1 - console" sub-section) and the chosen default: if it is not 130, change `Config::stereo_sky`'s default
 (`core/config.h`), its doc comment, the host-test line that checks it, the design text and `CLAUDE.md`'s state paragraph.
+
+## U2 console check (the bottom-screen main menu; ~25 min, 4 launches; when the user is at the console)
+
+**Not run yet** (written 2026-11-21 with the U2 build, branch `3ds-ux1`; spec and Azahar results `docs/3ds/MENU.md`, engine hooks
+`PATCHES.md` 57). Question: does the split menu work and look right on the hardware, and what does the top picture's fill cost at
+boot? Build: `build-3ds-u2/alephone.3dsx` (software) for launches 1-3, `build-3ds-c3d/alephone.3dsx` for launch 4. Driving as in
+"How to drive the console" (netloader, `3dslink -a IP` under `script -q`); no `debug-*` file on the card except where said.
+
+1. **Marathon 2, by hand** (~8 min). At the menu: the top screen shows the logo, the emblem and the nebula with the buttons filled in;
+   the bottom screen the big BEGIN NEW GAME and the grid. **The user judges** the top fill (does the darker patch where the buttons
+   were read as part of the picture?), the bottom look (the default theme's grey labels), the size of the touch targets with a finger
+   and with the stylus. Then: D-Pad through every cell (greyed REPLAY LAST / SAVE LAST skipped when there is no film); A on
+   PREFERENCES, close it; tap CREDITS, B through them; tap ABOUT, close; press QUIT, slide off, release (nothing); HOME, back;
+   close the lid, open it; tap BEGIN NEW GAME, play a few seconds (HUD + map below), quit to the menu (the menu is back below).
+   Pass: every step as in Azahar (`docs/3ds/research/u2-captures/m2-sw/`). From `log.txt`: the line `menu: top picture cleaned
+   (..., N ms)`: **the console cost of the fill** (Azahar 591 ms; it is on the boot path).
+2. **Wait at the menu for 30 s** (no input): the demo starts (its HUD and map below); any button returns to the menu (menu below).
+3. **Infinity and Marathon 1** (`scenario.txt` = `MarathonInfinity`, then `Marathon`; ~4 min each): the menu, D-Pad and a tap on
+   PREFERENCES, BEGIN NEW GAME to the first frame. **The user judges** Infinity's fill and M1's logo-on-black.
+4. **GPU build, "GPU (experimental)" preference, 3D slider up** (~4 min): the menu is flat; menu -> game -> menu; HOME at the menu.
+
+Afterwards: put `scenario.txt` back to the user's own line; this check uses no `debug-*` file.

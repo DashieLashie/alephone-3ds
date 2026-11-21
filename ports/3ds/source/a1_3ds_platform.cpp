@@ -1235,8 +1235,11 @@ void audio_report_thread(void*)
 }
 } // namespace
 
+void menu_displayed();   // menu_3ds.cpp: the cursor back on BEGIN NEW GAME
+
 void main_menu_displayed()
 {
+	menu_displayed();
 	static bool reported = false;
 	if (reported || !s_boot_begun)
 		return;
