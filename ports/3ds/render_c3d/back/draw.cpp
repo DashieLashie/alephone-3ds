@@ -102,6 +102,8 @@ struct Frame
 	bool stereo = false;               // M9: a frame for two eyes
 	float eye_w0 = 1024.0f, eye_near = 1.0f, eye_p = 0.0f;
 	bool fill = true;
+	float sky = 0.0f;                  // U1: s on a stereo frame (0 = off, no flag, no switch)
+	bool sky_cur = false;              // U1: the streamed pass's uniform holds the sky value (shifted streamed pass only)
 	uint32_t sentinel_argb = 0;
 	int w = 0, h = 0;
 	int half = 0;
@@ -128,6 +130,9 @@ struct Counters
 	// M9: view frames begun for two eyes, passes drawn (all, the streamed one included), replayed draws, the draw list's
 	// high-water mark, replay discards by reason, right-texture clears
 	unsigned stereo_frames = 0, passes = 0, replay_draws = 0, recs_max = 0, recs_cap = 0, r_clears = 0, r_copies = 0;
+	// U1: sky uniform switches (to the sky value, and back at a non-landscape draw or the end of a pass): total, this frame's, the
+	// largest frame's
+	unsigned sky_sets = 0, sky_sets_frame = 0, sky_sets_max = 0;
 	unsigned replay_discards[static_cast<int>(DiscardReason::kCount)] = {};
 } s_n;
 
@@ -140,6 +145,7 @@ struct DrawRec
 	uint32_t first, count;
 	void* tex;           // the texture bound on unit 0 for the draw, or null (none bound yet: unmasked static, textures 0)
 	unsigned blend, mode;
+	bool sky;            // U1: a landscape draw on a frame with stereo_sky on: the shifted passes use the sky's uniform
 };
 DrawRec* s_recs = nullptr;   // malloc, capacity ring_indices / 3 (a draw has at least 3 indices: the list cannot fill first)
 unsigned s_recs_cap = 0, s_nrecs = 0;
@@ -283,6 +289,19 @@ bool reserve_left()
 	                  config().reserve_extra);
 }
 
+// U1: the stereo uniform for a draw on a pass whose shift is x = e * P: the sky's value (x * s, 0, -near, 0) (w0' = 0: the
+// shader's bracket max(1 - w0'/w, -near) is exactly 1 for every w in [16, 2^24]) or the base value (x, w0, -near, 0). Fills
+// citro3d's copy; the next C3D_DrawElements flushes it.
+void set_sky_uniform(float x, bool sky)
+{
+	if (sky)
+		C3D_FVUnifSet(GPU_VERTEX_SHADER, s_uloc_stereo, x * s_f.sky, 0.0f, -s_f.eye_near, 0.0f);
+	else
+		C3D_FVUnifSet(GPU_VERTEX_SHADER, s_uloc_stereo, x, s_f.eye_w0, -s_f.eye_near, 0.0f);
+	++s_n.sky_sets;
+	++s_n.sky_sets_frame;
+}
+
 // The pending merged draw, if any: the reserve test, then one C3D_DrawElements; the words it took
 // (citro3d's lazy state flush included) are measured around it.
 void issue_pending()
@@ -303,9 +322,16 @@ void issue_pending()
 		discard(DiscardReason::Ring);
 		return;
 	}
-	s_recs[s_nrecs++] = DrawRec{s_f.pfirst, s_f.pcount, s_f.bound_tex, s_f.blend, s_f.mode};
+	const bool sky = s_f.sky > 0.0f && s_f.pkey.cls == kLandscape;
+	s_recs[s_nrecs++] = DrawRec{s_f.pfirst, s_f.pcount, s_f.bound_tex, s_f.blend, s_f.mode, sky};
 	if (s_nrecs > s_n.recs_max)
 		s_n.recs_max = s_nrecs;
+	// U1: the streamed pass is shifted only without fill (with fill it is the centre pass: nothing to switch); P = 0 is no shift.
+	if (s_f.sky > 0.0f && s_f.stereo && !s_f.fill && s_f.eye_p != 0.0f && sky != s_f.sky_cur)
+	{
+		set_sky_uniform(-s_f.eye_p, sky);
+		s_f.sky_cur = sky;
+	}
 	const uint32_t* const a = cmd_pos();
 	// base.h:24; the indices are relative to the half's vertex start (BufInfo_Add of the half).
 	C3D_DrawElements(GPU_TRIANGLES, static_cast<int>(s_f.pcount), C3D_UNSIGNED_SHORT,
@@ -585,6 +611,8 @@ ViewBegin view_begin(int w, int h, uint32_t clear_rgba, const ViewOptions& opt)
 	s_f.eye_w0 = opt.w0;
 	s_f.eye_near = opt.near;
 	s_f.fill = opt.fill;
+	s_f.sky = s_f.stereo ? opt.sky : 0.0f;
+	s_n.sky_sets_frame = 0;
 	// The ring half of this frame and its BufInfo (a local struct: nothing of the context is touched
 	// yet). BufInfo_Add's return is checked every frame (buffers.o +0x18-0x38: below the base it returns
 	// -2 with a half-built slot).
@@ -998,9 +1026,17 @@ void replay_pass(C3D_RenderTarget* target, float x)
 		return;
 	}
 	C3D_FVUnifSet(GPU_VERTEX_SHADER, s_uloc_stereo, x, s_f.eye_w0, -s_f.eye_near, 0.0f);
+	// U1: a shifted pass switches the uniform at each change between landscape and other draws; a centre pass never does
+	const bool sky_pass = s_f.sky > 0.0f && x != 0.0f;
+	bool sky_cur = false;
 	for (unsigned i = 0; i < s_nrecs; ++i)
 	{
 		const DrawRec& r = s_recs[i];
+		if (sky_pass && r.sky != sky_cur)
+		{
+			set_sky_uniform(x, r.sky);
+			sky_cur = r.sky;
+		}
 		set_blend(r.blend);
 		if (!set_mode(r.mode))
 		{
@@ -1027,6 +1063,8 @@ void replay_pass(C3D_RenderTarget* target, float x)
 		++s_n.draws;
 		++s_n.replay_draws;
 	}
+	if (sky_cur)
+		set_sky_uniform(x, false);   // the base value again at the pass's end
 	++s_n.passes;
 }
 
@@ -1057,9 +1095,16 @@ ViewEnd view_end_direct()
 	issue_pending();
 	if (s_f.stereo && !s_f.discarded)
 	{
+		if (s_f.sky_cur)
+		{
+			set_sky_uniform(-s_f.eye_p, false);   // U1: the streamed pass ends with the base value
+			s_f.sky_cur = false;
+		}
 		++s_n.passes;   // the streamed pass
 		replay_stereo();
 	}
+	if (s_n.sky_sets_frame > s_n.sky_sets_max)
+		s_n.sky_sets_max = s_n.sky_sets_frame;
 	restore_state();
 	flush_rings();   // the draws run at C3D_FrameEnd(GX_CMDLIST_FLUSH), which skips the whole-heap flush (0.3)
 	if (s_f.discarded)
@@ -1080,6 +1125,8 @@ ViewBegin view_stereo_calibrate(int w, int h, const ViewOptions& opt, ViewEnd* v
 	if (vb.kind != ViewBegin::Kind::Ok)
 		return vb;
 	const DrawKey key{classify(Entry::Vertical, Transfer::Textured, false), nullptr, nullptr, 0, 0, 0};
+	// U1: the last quad carries a landscape key (flat, w = kWMax): the whole sky path, to the framebuffers
+	const DrawKey land_key{kLandscape, nullptr, nullptr, 0, 0, 0};
 	for (int q = 0; q < kStereoCalQuads && vb.stereo; ++q)
 	{
 		const float x0 = static_cast<float>(stereo_cal_col(q)), x1 = x0 + static_cast<float>(kStereoCalSize);
@@ -1091,7 +1138,7 @@ ViewBegin view_stereo_calibrate(int w, int h, const ViewOptions& opt, ViewEnd* v
 		for (int i = 0; i < 4; ++i)
 			v[i] = Vertex{xs[i], ys[i], qw, 0.0f, 0.0f, 0.0f, 0.0f, static_cast<uint8_t>(rgb >> 16),
 			              static_cast<uint8_t>(rgb >> 8), static_cast<uint8_t>(rgb), 0xFF};
-		if (!view_polygon(v, 4, key, nullptr))
+		if (!view_polygon(v, 4, stereo_cal_landscape(q) ? land_key : key, nullptr))
 			break;
 	}
 	*ve = view_end_direct();
@@ -1184,10 +1231,10 @@ void draw_free()
 int draw_stereo_text(char* buf, size_t size)
 {
 	const Counters& n = s_n;
-	return snprintf(buf, size, "views=%u passes=%u replay_draws=%u recs_max=%u/%u replay_discards=%u/%u/%u/%u/%u/%u r_clears=%u r_copies=%u",
+	return snprintf(buf, size, "views=%u passes=%u replay_draws=%u recs_max=%u/%u replay_discards=%u/%u/%u/%u/%u/%u r_clears=%u r_copies=%u sky_sets=%u max=%u",
 	                n.stereo_frames, n.passes, n.replay_draws, n.recs_max, n.recs_cap, n.replay_discards[0],
 	                n.replay_discards[1], n.replay_discards[2], n.replay_discards[3], n.replay_discards[4],
-	                n.replay_discards[5], n.r_clears, n.r_copies);
+	                n.replay_discards[5], n.r_clears, n.r_copies, n.sky_sets, n.sky_sets_max);
 }
 
 int draw_stats_text(char* buf, size_t size)

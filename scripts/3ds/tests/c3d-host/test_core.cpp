@@ -5473,6 +5473,7 @@ struct CalPic
 	float w0;
 	int width;
 	int wrong_col;     // a column to paint wrongly (-1: none), for the failing case
+	unsigned sky = 0;  // U1: stereo_sky
 };
 static uint32_t cal_pic_px(const void* ctx, int x, int y)
 {
@@ -5480,7 +5481,7 @@ static uint32_t cal_pic_px(const void* ctx, int x, int y)
 	for (int q = 0; q < kStereoCalQuads; ++q)
 	{
 		int first, last;
-		stereo_cal_expect(q, p.e, p.w0, first, last);
+		stereo_cal_expect(q, p.e, p.w0, first, last, p.sky);
 		if (y >= kStereoCalRow && y < kStereoCalRow + kStereoCalSize && x >= first && x <= last)
 			return stereo_cal_rgb(q);
 	}
@@ -5493,9 +5494,10 @@ static void test_m9_cal()
 {
 	const float w0 = 1024.0f;
 	// the spec's expected columns: left 108, 150, 196, 242 and 10; right 92, 150, 204, 258 and 0..9
-	const int lf[5] = {108, 150, 196, 242, 10}, rf[5] = {92, 150, 204, 258, 0};
-	const int rl[5] = {107, 165, 219, 273, 9};
-	for (int q = 0; q < 5; ++q)
+	// U1: quad 5 (landscape key, w = kWMax) at stereo_sky 0 moves like any w = 32767 surface, P (1 - 1024/32767) = 7.75
+	const int lf[6] = {108, 150, 196, 242, 10, 292}, rf[6] = {92, 150, 204, 258, 0, 308};
+	const int rl[6] = {107, 165, 219, 273, 9, 323};
+	for (int q = 0; q < 6; ++q)
 	{
 		int f, l;
 		stereo_cal_expect(q, -1, w0, f, l);
@@ -5505,6 +5507,30 @@ static void test_m9_cal()
 		CHECK(f == rf[q]);
 		CHECK(l == rl[q]);
 	}
+	// U1: with stereo_sky N quad 5 moves exactly e * P * N / 100 (8 * 1.15 = 9.2, 10.4, 12.0); the others are unchanged
+	{
+		const unsigned sky[3] = {115, 130, 150};
+		const int lfs[3] = {291, 290, 288}, lls[3] = {306, 305, 303};
+		const int rfs[3] = {309, 310, 312}, rls[3] = {324, 325, 327};
+		for (int i = 0; i < 3; ++i)
+		{
+			int f, l;
+			stereo_cal_expect(5, -1, w0, f, l, sky[i]);
+			CHECK(f == lfs[i] && l == lls[i]);
+			stereo_cal_expect(5, +1, w0, f, l, sky[i]);
+			CHECK(f == rfs[i] && l == rls[i]);
+			for (int q = 0; q < 5; ++q)
+			{
+				int f0, l0, f1, l1;
+				stereo_cal_expect(q, -1, w0, f0, l0);
+				stereo_cal_expect(q, -1, w0, f1, l1, sky[i]);
+				CHECK(f0 == f1 && l0 == l1);
+			}
+			// the sky's shift does not follow w0 (the quad is a landscape draw: w0' = 0)
+			stereo_cal_expect(5, +1, 2048.0f, f, l, sky[i]);
+			CHECK(f == rfs[i] && l == rls[i]);
+		}
+	}
 	// another w0: the model follows it (quad 1 stays on the screen plane, quad 0 at w0/2 still pops out by P)
 	{
 		int f, l;
@@ -5512,22 +5538,48 @@ static void test_m9_cal()
 		CHECK(f == 150 && l == 165);
 	}
 	CalPic pic{-1, w0, 512, -1};
-	CHECK(stereo_cal_check(cal_pic_px, &pic, -1, w0, 512) == 5);
+	CHECK(stereo_cal_check(cal_pic_px, &pic, -1, w0, 512) == 6);
 	pic.e = +1;
-	CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512) == 5);
+	CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512) == 6);
 	// the right eye's picture is not the left's: against the wrong eye no quad but the screen-plane one (quad 1) matches
 	CHECK(stereo_cal_check(cal_pic_px, &pic, -1, w0, 512) == 1);
 	// a stray pixel of a quad's colour anywhere (a wrap at columns 400-511, one pixel off) fails that quad
 	pic.wrong_col = 450;
-	CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512) == 4);
+	CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512) == 5);
 	pic.wrong_col = 300;
-	CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512) == 4);
+	CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512) == 5);
+	// U1: the picture at stereo_sky N passes the check at N, and fails the sky quad (only) at another value
+	pic.wrong_col = -1;
+	for (unsigned sky : {0u, 115u, 130u, 150u})
+	{
+		pic.sky = sky;
+		pic.e = -1;
+		CHECK(stereo_cal_check(cal_pic_px, &pic, -1, w0, 512, sky) == 6);
+		pic.e = +1;
+		CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512, sky) == 6);
+		CHECK(stereo_cal_check(cal_pic_px, &pic, +1, w0, 512, sky == 130 ? 150u : 130u) == 5);
+	}
+	pic.sky = 0;
 	// quad depths and colours
 	CHECK(stereo_cal_w(0, w0) == 512.0f && stereo_cal_w(1, w0) == 1024.0f && stereo_cal_w(2, w0) == 2048.0f);
 	CHECK(stereo_cal_w(3, w0) == kWPerspMax && stereo_cal_w(4, w0) == 512.0f);
-	for (int a = 0; a < 5; ++a)
-		for (int b = a + 1; b < 5; ++b)
+	CHECK(kStereoCalQuads == 6 && stereo_cal_w(5, w0) == kWMax && stereo_cal_col(5) == 300);
+	for (int q = 0; q < kStereoCalQuads; ++q)
+		CHECK(stereo_cal_landscape(q) == (q == 5));
+	for (int a = 0; a < kStereoCalQuads; ++a)
+		for (int b = a + 1; b < kStereoCalQuads; ++b)
 			CHECK(stereo_cal_rgb(a) != stereo_cal_rgb(b));
+	// the six quads' columns never overlap in either eye at any stereo_sky (a quad's colour would hide another's)
+	for (unsigned sky : {0u, 150u, 400u})
+		for (int e : {-1, +1})
+			for (int a = 0; a < 6; ++a)
+				for (int b = a + 1; b < 6; ++b)
+				{
+					int fa, la, fb, lb;
+					stereo_cal_expect(a, e, w0, fa, la, sky);
+					stereo_cal_expect(b, e, w0, fb, lb, sky);
+					CHECK(la < fb || lb < fa);
+				}
 }
 
 // The GX entries of a stereo view frame, in the order back/draw.cpp view_begin takes them (this is a model of that function, not
@@ -5616,6 +5668,27 @@ static void test_m9_fix_core()
 {
 	CHECK(stereo_edge_px(96, 100) == 6 && stereo_edge_px(96, 0) == 6 && stereo_edge_px(96, 200) == 12);
 	CHECK(stereo_edge_px(100, 100) == 7 && stereo_edge_px(0, 100) == 0);
+	// U1: the landscape strip ceil(K * max(1, s)): 6 at 0 and 100 (the ordinary width), then 7 / 8 / 9 at 115 / 130 / 150
+	CHECK(stereo_edge_px_land(96, 0) == 6 && stereo_edge_px_land(96, 100) == 6 && stereo_edge_px_land(96, 99) == 6);
+	CHECK(stereo_edge_px_land(96, 101) == 7 && stereo_edge_px_land(96, 115) == 7 && stereo_edge_px_land(96, 116) == 7);
+	CHECK(stereo_edge_px_land(96, 130) == 8 && stereo_edge_px_land(96, 133) == 8 && stereo_edge_px_land(96, 134) == 9 && stereo_edge_px_land(96, 150) == 9);
+	CHECK(stereo_edge_px_land(96, 400) == 24 && stereo_edge_px_land(0, 150) == 0 && stereo_edge_px_land(100, 100) == 7);
+	CHECK(stereo_edge_px_land(96, 0) == stereo_edge_px(96, 100));
+	for (unsigned sky = 0; sky <= 400; ++sky)   // never narrower than the sky's shift at slider 1, K * s = 6 s
+		CHECK(stereo_edge_px_land(96, sky) >= 6.0 * sky / 100.0 - 1e-9 && stereo_edge_px_land(96, sky) >= 6);
+	{
+		Config c;
+		CHECK(c.stereo_sky == 130 && c.stereo_sky_edge);   // the default is the same without a debug-c3d file
+		CHECK(config_apply(c, "stereo_sky", "0") && c.stereo_sky == 0);
+		CHECK(config_apply(c, "stereo_sky", "400") && c.stereo_sky == 400);
+		CHECK(!config_apply(c, "stereo_sky", "401") && c.stereo_sky == 400);
+		CHECK(!config_apply(c, "stereo_sky", "-1") && !config_apply(c, "stereo_sky", "x"));
+		CHECK(config_apply(c, "stereo_sky_edge", "0") && !c.stereo_sky_edge);
+		CHECK(!config_apply(c, "stereo_sky_edge", "2") && config_apply(c, "stereo_sky_edge", "1") && c.stereo_sky_edge);
+		Config g;
+		config_apply_preference(g, true);
+		CHECK(g.stereo_sky == 130);   // the Renderer preference keeps the default
+	}
 	{
 		Config c;
 		CHECK(c.stereo_edge);

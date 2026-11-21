@@ -80,8 +80,8 @@ float stereo_w(StereoWKind kind, int32_t depth, bool foreground, float weapon_w,
 }
 
 namespace {
-const int kCalCol[kStereoCalQuads] = {100, 150, 200, 250, 2};
-const uint32_t kCalRgb[kStereoCalQuads] = {0xFF0000u, 0x00FF00u, 0x0000FFu, 0xFFFF00u, 0xFF00FFu};
+const int kCalCol[kStereoCalQuads] = {100, 150, 200, 250, 2, 300};
+const uint32_t kCalRgb[kStereoCalQuads] = {0xFF0000u, 0x00FF00u, 0x0000FFu, 0xFFFF00u, 0xFF00FFu, 0x00FFFFu};
 } // namespace
 
 int stereo_cal_col(int q)
@@ -100,6 +100,8 @@ float stereo_cal_w(int q, float w0)
 			return w0;
 		case 2:
 			return w0 * 2.0f;
+		case 5:
+			return kWMax;
 		default:
 			return kWPerspMax;
 	}
@@ -110,9 +112,11 @@ uint32_t stereo_cal_rgb(int q)
 	return kCalRgb[q];
 }
 
-void stereo_cal_expect(int q, int e, float w0, int& first, int& last)
+void stereo_cal_expect(int q, int e, float w0, int& first, int& last, unsigned stereo_sky)
 {
-	const double sh = static_cast<double>(stereo_shift(stereo_cal_w(q, w0), e, kStereoCalP, w0, kStereoCalNear));
+	const double sh = stereo_cal_landscape(q) && stereo_sky
+	                      ? e * static_cast<double>(kStereoCalP) * stereo_sky / 100.0
+	                      : static_cast<double>(stereo_shift(stereo_cal_w(q, w0), e, kStereoCalP, w0, kStereoCalNear));
 	const double x0 = kCalCol[q] + sh, x1 = kCalCol[q] + kStereoCalSize + sh;
 	// the first pixel whose centre k + 0.5 lies right of x0, the last whose centre lies left of x1
 	first = static_cast<int>(std::ceil(x0 - 0.5));
@@ -121,13 +125,13 @@ void stereo_cal_expect(int q, int e, float w0, int& first, int& last)
 		first = 0;
 }
 
-int stereo_cal_check(StereoCalPixel px, const void* ctx, int e, float w0, int width)
+int stereo_cal_check(StereoCalPixel px, const void* ctx, int e, float w0, int width, unsigned stereo_sky)
 {
 	int ok = 0;
 	for (int q = 0; q < kStereoCalQuads; ++q)
 	{
 		int first, last;
-		stereo_cal_expect(q, e, w0, first, last);
+		stereo_cal_expect(q, e, w0, first, last, stereo_sky);
 		bool good = true;
 		for (int y = kStereoCalRow; good && y < kStereoCalRow + kStereoCalSize; ++y)
 			for (int x = 0; good && x < width; ++x)
@@ -141,6 +145,13 @@ int stereo_edge_px(unsigned stereo_k, unsigned stereo_near)
 {
 	const float n = static_cast<float>(stereo_near) / 100.0f;
 	return static_cast<int>(std::ceil(stereo_pixels(1.0f, stereo_k) * (n > 1.0f ? n : 1.0f)));
+}
+
+int stereo_edge_px_land(unsigned stereo_k, unsigned stereo_sky)
+{
+	// ceil(k/16 * max(100, sky)/100) in integers: no float rounding at an exact product
+	const unsigned pct = stereo_sky > 100 ? stereo_sky : 100;
+	return static_cast<int>((stereo_k * pct + 1599) / 1600);
 }
 
 bool stereo_edge_strip(const Point2* v, int n, int i, int w, int b, int ylo, int yhi, Point2 out[4], const double* ys)

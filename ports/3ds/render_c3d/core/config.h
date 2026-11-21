@@ -173,6 +173,15 @@
 	  or right edge continue past it on stereo frames; 0 = M9's behaviour, for the before/after gap counts); stereo_land_w N
 	  (M9 fix, the sky diagnostic: a landscape's w on stereo frames, 0..16777216; 0 = the default kWLandStereo = 32767; 16777216 = M9's value, which the console does not draw)
 
+	Keys of UX1 U1 (design 7, "U1 - deeper sky"; the sky further back in stereo 3D):
+	  stereo_sky N      0..400, default 130: on a shifted pass a landscape draw moves N/100 of P per eye (the stereo uniform
+	                    (x*s, 0, -near, 0): the bracket is exactly 1 for every w, so the sky no longer follows stereo_w0);
+	                    0 = M9 fix's path (no switch, the sky shifts P*(1 - w0/kWMax) through its w), bit-identical to it.
+	                    Landscapes' edge strips widen to stereo_edge_px_land(stereo_k, N). The default is the same with a
+	                    debug-c3d file and under the Renderer preference. 150 is the comfort ceiling (design)
+	  test only: stereo_sky_edge 0|1 (default 1; 0 = landscapes keep the ordinary strip width, the negative control of the
+	                    edge gate)
+
 	This program is free software; you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
 	the Free Software Foundation; either version 3 of the License, or
@@ -275,6 +284,9 @@ struct Config
 	bool stereo_edge = true;                // test only (M9 fix): 0 = polygons end at the view's edges, as in M9
 	unsigned stereo_land_w = 0;             // test only (M9 fix, sky diagnostic): a landscape's w on stereo frames; 0 = kWLandStereo
 	bool stereo_fail = false;               // test only
+	// UX1 U1
+	unsigned stereo_sky = 130;              // the sky's shift as a percentage of P (0 = M9 fix's path)
+	bool stereo_sky_edge = true;            // test only: 0 = landscapes use the ordinary edge width
 };
 
 // Applies one setting. Returns false (leaving `cfg` alone) for an unknown key or a bad value.

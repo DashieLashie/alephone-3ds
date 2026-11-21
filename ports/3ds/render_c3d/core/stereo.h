@@ -74,6 +74,10 @@ float stereo_w(StereoWKind kind, int32_t depth, bool foreground, float weapon_w,
 // On stereo frames the front end continues each clipped polygon past the edge by this many pixels: the largest shift of
 // the run (slider 1), whole pixels.
 int stereo_edge_px(unsigned stereo_k, unsigned stereo_near);
+// UX1 U1 (design 7, "U1 - deeper sky"): the strip width of a landscape, whose shift is s * P with s = stereo_sky / 100 (0 = off:
+// the ordinary landscape shift is below P): ceil(K * max(1, s)), K = stereo_k / 16. With stereo_sky 0 it is 6 at the defaults,
+// 7 / 8 / 9 at 115 / 130 / 150.
+int stereo_edge_px_land(unsigned stereo_k, unsigned stereo_sky);
 
 // The strip that continues a clockwise (y-down) polygon past the edge i -> i+1 when that edge lies on the view's left
 // (x == 0) or right (x == w) edge: out = {A, A', B', B}, clockwise, A' and B' at x = -b or w + b. Their y: ys[0] / ys[1]
@@ -96,10 +100,12 @@ double stereo_wall_edge_y(const TexView& v, const WallSurf& o, int px, int py, i
 
 // --- the calibration (stereo_cal 1, test T1; design 7, "M9 specification", "Tests") ---
 
-// Five 16x16 flat-colour quads at rows 100-115 of the view, drawn on every direct frame instead of the world with P = 8,
+// Six 16x16 flat-colour quads at rows 100-115 of the view, drawn on every direct frame instead of the world with P = 8,
 // near = 1, no fill. Quads 0-3 sit at columns 100, 150, 200, 250 with w = w0/2, w0, 2*w0, kWPerspMax; quad 4 at column 2
-// with w = w0/2 (its right-eye image leaves the left edge: columns 0..9 only). Both eye textures start opaque black.
-constexpr int kStereoCalQuads = 5;
+// with w = w0/2 (its right-eye image leaves the left edge: columns 0..9 only). UX1 U1: quad 5 at column 300 with w = kWMax
+// and a landscape key: with stereo_sky N > 0 it moves e * P * N / 100, else like any w = kWMax surface (the model's
+// P * (1 - w0 / 32767)). Both eye textures start opaque black.
+constexpr int kStereoCalQuads = 6;
 constexpr int kStereoCalSize = 16;
 constexpr int kStereoCalRow = 100;
 constexpr float kStereoCalP = 8.0f;
@@ -108,16 +114,21 @@ constexpr float kStereoCalNear = 1.0f;
 int stereo_cal_col(int q);
 float stereo_cal_w(int q, float w0);
 uint32_t stereo_cal_rgb(int q);
+// Quad q is drawn with a landscape key (the sky's uniform when stereo_sky is on).
+inline bool stereo_cal_landscape(int q)
+{
+	return q == 5;
+}
 // The first and last covered pixel column of quad q in eye e (-1 left, +1 right) by the model (stereo_shift) with the pixel
 // centres rule (a pixel is covered when its centre is inside); first is clipped to 0 (the target's left edge). A model value,
-// not what the shader does: that is what T1 compares it with.
-void stereo_cal_expect(int q, int e, float w0, int& first, int& last);
+// not what the shader does: that is what T1 compares it with. `stereo_sky` (percent, 0 = off) moves quad 5 by e * P * sky / 100.
+void stereo_cal_expect(int q, int e, float w0, int& first, int& last, unsigned stereo_sky = 0);
 // The pixel at (x, y) as 0xRRGGBB.
 typedef uint32_t (*StereoCalPixel)(const void* ctx, int x, int y);
 // Checks one eye's picture against the model: for every quad and every row 100-115, the pixels of the quad's colour are
 // exactly the columns [first, last] of x in [0, width) (so a wrapped copy at the right edge, or a stray column, fails).
-// Returns how many of the 5 quads match.
-int stereo_cal_check(StereoCalPixel px, const void* ctx, int e, float w0, int width);
+// Returns how many of the 6 quads match.
+int stereo_cal_check(StereoCalPixel px, const void* ctx, int e, float w0, int width, unsigned stereo_sky = 0);
 
 // --- VRAM ---
 

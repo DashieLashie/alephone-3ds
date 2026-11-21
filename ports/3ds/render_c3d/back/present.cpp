@@ -1114,7 +1114,7 @@ bool present_composite(const Config& cfg, unsigned n, bool trace)
 	}
 	if (scal)
 	{
-		// stereo_cal: the five quads where the model puts them, in each eye's texture (read back, the whole 512 columns) and
+		// stereo_cal: the six quads where the model puts them, in each eye's texture (read back, the whole 512 columns) and
 		// in each eye's framebuffer (width 400). The right framebuffer only counts in 3D mode with distinct buffers.
 		const float w0 = static_cast<float>(cfg.stereo_w0);
 		unsigned tex[2] = {0, 0}, fbq[2] = {0, 0};
@@ -1124,20 +1124,21 @@ bool present_composite(const Config& cfg, unsigned n, bool trace)
 			if (t)
 			{
 				const CalTex c{t, 512};
-				tex[eye] = stereo_cal_check(cal_tex_px, &c, eye == 0 ? -1 : +1, w0, 512);
+				tex[eye] = stereo_cal_check(cal_tex_px, &c, eye == 0 ? -1 : +1, w0, 512, cfg.stereo_sky);
 			}
 		}
 		if (retire() && scheck_l && scheck_r && scheck_l != scheck_r && scheck_3d)
 		{
 			GSPGPU_InvalidateDataCache(scheck_l, kFbPixels * sizeof(u32));
 			GSPGPU_InvalidateDataCache(scheck_r, kFbPixels * sizeof(u32));
-			fbq[0] = stereo_cal_check(cal_fb_px, scheck_l, -1, w0, kScreenW);
-			fbq[1] = stereo_cal_check(cal_fb_px, scheck_r, +1, w0, kScreenW);
+			fbq[0] = stereo_cal_check(cal_fb_px, scheck_l, -1, w0, kScreenW, cfg.stereo_sky);
+			fbq[1] = stereo_cal_check(cal_fb_px, scheck_r, +1, w0, kScreenW, cfg.stereo_sky);
 		}
-		const bool complete = tex[0] == 5 && tex[1] == 5 && fbq[0] == 5 && fbq[1] == 5;
+		constexpr unsigned kQ = kStereoCalQuads;
+		const bool complete = tex[0] == kQ && tex[1] == kQ && fbq[0] == kQ && fbq[1] == kQ;
 		++s_cn.cal_frames;
 		s_cn.cal_ok += complete;
-		printf("[c3d] stereo_cal: tex L %u/5 R %u/5 fb L %u/5 R %u/5%s (frame %u of %u)\n", tex[0], tex[1], fbq[0], fbq[1],
+		printf("[c3d] stereo_cal: tex L %u/%d R %u/%d fb L %u/%d R %u/%d%s (frame %u of %u)\n", tex[0], kStereoCalQuads, tex[1], kStereoCalQuads, fbq[0], kStereoCalQuads, fbq[1], kStereoCalQuads,
 		       complete ? "" : " INCOMPLETE", s_cn.cal_frames, kCalFrames);
 	}
 	if (stereo && cfg.stereo_gaps && s_cn.stereo_composites % 30 == 0)
@@ -1151,7 +1152,7 @@ bool present_composite(const Config& cfg, unsigned n, bool trace)
 			// (the strips beside vertical depth edges, design 7, M9 "The gap fill").
 			unsigned gap = 0, edge = 0;
 			const int vw = view_width(), vh = view_height();
-			const int margin = static_cast<int>(cfg.stereo_k / 16) + 2;
+			const int margin = stereo_edge_px_land(cfg.stereo_k, cfg.stereo_sky) + 2;   // U1: the sky's shift reaches s * K
 			for (int y = 0; y < vh; ++y)
 				for (int x = 0; x < vw; ++x)
 				{

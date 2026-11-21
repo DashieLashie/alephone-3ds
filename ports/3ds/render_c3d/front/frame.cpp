@@ -1136,6 +1136,7 @@ bool run_play_frame(const Config& cfg, DrawFn draw, void* ctx, bitmap_definition
 			opt.w0 = static_cast<float>(cfg.stereo_w0);
 			opt.near = static_cast<float>(cfg.stereo_near) / 100.0f;
 			opt.fill = cfg.stereo_fill;
+			opt.sky = static_cast<float>(cfg.stereo_sky) / 100.0f;   // U1: 0 = off
 			// The right eye starts from the left's picture on a re-entry AND whenever the left was just seeded (the texture lost
 			// its view with no flat frame before: a new dest of the same size, a calibration frame's forget): else the right
 			// keeps an older picture and a pixel no draw covers differs between the eyes (code re-review of commit 2).
@@ -1187,9 +1188,16 @@ bool run_play_frame(const Config& cfg, DrawFn draw, void* ctx, bitmap_definition
 				s_play_rast.set_target(w, h);
 				s_play_rast.set_options(cfg.textures, cfg.uv_half, cfg.lit, cfg.rect_bias);
 				// M9: the w a vertex carries (every frame, so a flat frame after a stereo one is exactly M6's)
+				// U1: a landscape's strips reach its shift s * P (stereo_sky; never narrower than the ordinary strip); sky off
+				// or stereo_sky_edge 0: the ordinary width
+				const int edge_px = cfg.stereo_edge ? stereo_edge_px(cfg.stereo_k, cfg.stereo_near) : 0;
+				const int land_edge_px =
+				    edge_px && cfg.stereo_sky && cfg.stereo_sky_edge
+				        ? std::max(edge_px, stereo_edge_px_land(cfg.stereo_k, cfg.stereo_sky))
+				        : edge_px;
 				s_play_rast.set_stereo(stereo_frame, stereo_weapon_w(static_cast<float>(cfg.stereo_w0),
 				                                                       static_cast<float>(cfg.stereo_weapon) / 100.0f),
-				                       cfg.stereo_edge ? stereo_edge_px(cfg.stereo_k, cfg.stereo_near) : 0);
+				                       edge_px, land_edge_px);
 				s_play_rast.set_land_w(static_cast<float>(cfg.stereo_land_w));
 				s_recorder.replay(&s_play_rast);
 				uint8_t* const* rows = reinterpret_cast<uint8_t* const*>(dest->row_addresses);

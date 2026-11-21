@@ -261,6 +261,10 @@ bool config_apply(Config& cfg, const std::string& key, const std::string& value)
 		return parse_flag(value, cfg.stereo_edge);
 	if (key == "stereo_fail")
 		return parse_flag(value, cfg.stereo_fail);
+	if (key == "stereo_sky")
+		return parse_unsigned(value, 0, 400, cfg.stereo_sky);
+	if (key == "stereo_sky_edge")
+		return parse_flag(value, cfg.stereo_sky_edge);
 	if (key == "fallback")
 	{
 		if (value != "readback" && value != "sw")

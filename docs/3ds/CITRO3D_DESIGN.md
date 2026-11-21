@@ -4625,6 +4625,16 @@ full; the user judges comfort, the seam beside the sky and whether the sky reads
 `stereo_land_w 16777216` + `stereo_gaps 1` (magenta sky expected, as 2026-11-15) and `stereo_sky_edge 0` at 150 (an edge strip
 expected); T1 at 130; @60 bench L0/L6/L20 with `quiet 1`.
 
+*Implementation notes (2026-11-21, `3ds-ux1`; no change to the design above).* `DrawRec::sky` = `ViewOptions::sky > 0 && key.cls ==
+kLandscape` (`ViewOptions::sky` = `stereo_sky/100`, 0 on a non-stereo frame). `sky_sets` counts every sky-uniform write: to the sky
+value, back to the base value at the next non-landscape draw, and the base value restored at the end of a pass that ended on a sky draw
+(the streamed pass without fill, each shifted replay pass); `max` is the largest per-frame count. A shifted pass with `P = 0`
+(`stereo_force`, slider 0) writes nothing. The landscape strip width is `max(stereo_edge_px, stereo_edge_px_land)` (so a `stereo_near`
+above 1 never narrows it: the spec's `max(1, near, s)`); `stereo_edge_px_land` is `ceil(stereo_k * max(100, stereo_sky) / 1600)` in
+integers. The `stereo_gaps` edge margin (columns counted as "edge") is `stereo_edge_px_land + 2` (8 at `stereo_sky 0`, as before; 10 / 11 at
+130 / 150), so a gap at the sky's own shift still counts as an edge gap. The sixth quad is cyan (`0x00FFFF`) at column 300;
+`stereo_cal_expect(..., stereo_sky)` gives it `e * kStereoCalP * sky / 100` when `stereo_sky > 0`.
+
 ## 8. Verification without hardware
 
 ### 8.1 In-frame dual render

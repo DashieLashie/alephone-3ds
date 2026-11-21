@@ -486,6 +486,8 @@ void C3dRasterizer::polygon(Entry e, polygon_definition& p)
 	// Floors and landscapes: the outer corners stay inside the polygon's rows (a floor's attributes are not defined across
 	// the horizon; a landscape's piece and row offset were chosen for these rows). Walls: the view's rows.
 	const int strip_ylo = horizontal ? ymin : 0, strip_yhi = horizontal ? ymax : h_;   // horizontal includes landscapes
+	// U1: a landscape's strips reach its own (stereo_sky) shift; every other polygon's keep edge_
+	const int eb = landscape ? land_edge_ : edge_;
 	auto count_drawn = [&]() {
 		++drawn_;
 		if (landscape)
@@ -562,8 +564,8 @@ void C3dRasterizer::polygon(Entry e, polygon_definition& p)
 			r.open = false;
 			if (landscape)
 				set_part(r.band);
-			const Point2 right[4] = {{w_, r.y0}, {w_ + edge_, r.y0}, {w_ + edge_, r.y1}, {w_, r.y1}};
-			const Point2 left[4] = {{0, r.y1}, {-edge_, r.y1}, {-edge_, r.y0}, {0, r.y0}};
+			const Point2 right[4] = {{w_, r.y0}, {w_ + eb, r.y0}, {w_ + eb, r.y1}, {w_, r.y1}};
+			const Point2 left[4] = {{0, r.y1}, {-eb, r.y1}, {-eb, r.y0}, {0, r.y0}};
 			strip(side ? right : left, r.band, r.off, later);
 			if (landscape && off_band != 0x7FFFFFFF)
 				set_part(off_band);   // back to the band being drawn
@@ -611,7 +613,7 @@ void C3dRasterizer::polygon(Entry e, polygon_definition& p)
 			if (!back::view_polygon(v, 4, key, tsp))
 				return;
 			++span_quads_;
-			if (edge_)
+			if (eb)
 			{
 				// x runs along the span (horizontal) or across the lines (vertical); the rows are q's own. Consecutive
 				// quads that touch the same view edge share one strip per band (a slanted polygon is one quad per line;
@@ -652,11 +654,11 @@ void C3dRasterizer::polygon(Entry e, polygon_definition& p)
 			           self->tie_mask_[static_cast<size_t>(m) * self->w_ + k] = 1;
 		           },
 		           this);
-		if (edge_)
+		if (eb)
 			for (int i = 0; i < n; ++i)
 			{
 				Point2 s[4];
-				if (!stereo_edge_strip(pts, n, i, w_, edge_, strip_ylo, strip_yhi, s))
+				if (!stereo_edge_strip(pts, n, i, w_, eb, strip_ylo, strip_yhi, s))
 					continue;
 				if (e == Entry::Vertical)
 				{
@@ -671,7 +673,7 @@ void C3dRasterizer::polygon(Entry e, polygon_definition& p)
 						++edge_skipped_;   // the wall crosses the eye plane or vanishes within the strip
 						continue;
 					}
-					stereo_edge_strip(pts, n, i, w_, edge_, strip_ylo, strip_yhi, s, ys);
+					stereo_edge_strip(pts, n, i, w_, eb, strip_ylo, strip_yhi, s, ys);
 				}
 				strip(s, piece0, row_off0);
 			}

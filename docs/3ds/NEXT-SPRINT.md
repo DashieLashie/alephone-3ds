@@ -2142,3 +2142,43 @@ lines beside the M9 rows.
 **End:** ftpd: delete `/3ds/alephone/debug-c3d`, `/3ds/alephone/debug-perf`, the Terminal Test plugin and any `screen-c3d-*` files.
 **Record** in `PERF.md` "Stage 10 M9 fix — console": step 1's reading (it decides the sky fix: ask the user before building it), step
 2's look, step 3's figures, F/G/H/J as M9's runbook says; tag `port-stage10-M9b` only when both defects are fixed and the console agrees.
+
+## U1 console check (the deeper sky in stereo 3D; ~25 min, 8 launches plus the bench; when the user is at the console)
+
+**Not run yet** (written 2026-11-21 with the U1 build, branch `3ds-ux1`; spec `CITRO3D_DESIGN.md` section 7 "U1 - deeper sky", results
+`PERF.md` "UX1 U1 - deeper sky"). Question: how far back should the sky sit? Since the M9 fix it shifts `0.969 P` (5.8 px per eye
+at slider 1, the depth of the farthest walls); `stereo_sky N` puts it at `N/100 * P` per eye with a per-draw uniform for landscape
+draws only (nothing else moves). Candidates: **115 / 130 (the default) / 150** (6.9 / 7.8 / 9.0 px per eye at slider 1, total 13.8 / 15.6 /
+18.0 px against 11.6; about 0.43 / 0.49 / 0.57 degree at an assumed 35 cm, **UNVERIFIED**); **150 is the comfort ceiling**; the user picks the
+default. Setup and driving as in "M9 fix console check" (`$H/m1/run.sh` with `build-3ds-c3d-prof`, ftpd first for the card, then the
+netloader; tell the user before each launch which files go on the card), the New 3DS, HUD + Map, Framerate Target 60, **3D slider by
+hand, full**. **Press A at once at the menu.** The configs are on disk in `scripts/3ds/tests/c3d/`; put each as `/3ds/alephone/debug-c3d`.
+
+**1. The comparison** (4 launches, ~12 min): `u1-console-s0.cfg` (today's sky), `u1-console-s115.cfg`, `u1-console-s130.cfg`,
+`u1-console-s150.cfg` (all: the stereo defaults, `overlays 2`, hardware slider, only `stereo_sky` differs). The same level (L0), the
+same view and the same slider position every time: stand where the sky fills the upper half, with a wall edge or a window against it,
+turn slowly along the wall/sky edge, then walk. **The user judges:** (a) comfort at full slider (eye strain, doubling, any value that is
+too much), (b) **the seam beside the sky**: the fill's centre pass leaves the sky unshifted, so a depth-edge gap beside the sky shows sky
+offset by up to `s * P` (7.8 px at 130, 5.8 today); a texture seam there is the known cost (design "Known consequence"), (c) whether the
+sky now **reads as behind the farthest walls** and how far back is enough, (d) the sky's left and right edges at the screen border
+(no strip: `stereo_sky_edge` is on). Slider at half as well (everything scales linearly). **Record** the user's words per value, the
+chosen default, and `stereo final` `sky_sets` / `max` and `replay_discards 0` from each log.
+
+**2. Controls** (2 launches, ~6 min): `u1-console-bleed.cfg` (`stereo_land_w 16777216` + `stereo_gaps 1` + `stereo_sky 130`: the sky's
+vertices carry `w = 2^24` again, so **a magenta sky is expected**, as 2026-11-15; if the sky is drawn, the new draw path masked the
+control and the next step is to look at why) and `u1-console-noedge-s150.cfg` (`stereo_sky 150`, `stereo_sky_edge 0`: **an edge strip
+is expected** beside landscapes at the view's left/right edge: line a sky/wall seam up with the edge, one eye closed; the control for the
+widened landscape strips).
+
+**3. T1** (1 launch, ~3 min): `u1-console-t1.cfg` (`stereo_cal`, `stereo_sky 130`, six quads; sixth = a landscape-keyed quad whose
+shift is `e * P * s` exactly). **Pass:** 30 lines `stereo_cal: tex L 6/6 R 6/6 fb L 6/6 R 6/6` and `cal_frames=30 cal_complete=30`. This is
+the first hardware run of `w0' = 0` in the uniform (**UNVERIFIED on hardware**: R1's open question 5); if it fails, read which quad.
+
+**4. The bench @60** (1 launch per level, L0 / L6 / L20): `u1-console-bench-s130.cfg` (`quiet 1`, stereo defaults, `stereo_sky 130`) with
+`debug-perf-L<N>` as in "M9 fix console check" step 3, beside M9's console figures (60.54 / 60.46 @60 on L0 / L20) and `gpu_ms view`
+(M9: 3.84 ms for 4 passes; the added uniform writes are not pixel cost, expect within noise). **Pass:** fps >= 55, `direct final` >=
+95 %, `replay_discards` 0.
+
+**End:** ftpd: delete `/3ds/alephone/debug-c3d`, `/3ds/alephone/debug-perf` and any `screen-c3d-*` files. **Record** in `PERF.md`
+"UX1 U1 - deeper sky" (a "U1 - console" sub-section) and the chosen default: if it is not 130, change `Config::stereo_sky`'s default
+(`core/config.h`), its doc comment, the host-test line that checks it, the design text and `CLAUDE.md`'s state paragraph.
