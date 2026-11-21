@@ -4568,6 +4568,63 @@ least (underwater tint above all, "would be annoying"); the rest are bonus if th
     screen** (`stereo_weapon` −50 as the first value, console-tuned), the crosshair and overlays at zero parallax. **D4**
     the ramp at a constant rate (at most `N` frames); slider 0 is flat at once.
 
+### U1 — deeper sky (UX1, branch `3ds-ux1`; research `docs/3ds/research/UX1-R1-sky.md`; user decisions 2026-11-21)
+
+*The wish (M9 console check):* the sky "a bit further back, if possible". Since the M9 fix the sky carries `w = kWMax` and
+shifts `P·(1 − w0/32767)` = 0.969 P, the depth of the farthest walls. The shader's bracket `max(1 − w0/w, −near)` never exceeds 1,
+so no `w` puts the sky behind P, and a larger `w` is forbidden anyway (the sky-bleed trap). **D1-D4 are unchanged.**
+
+*The change (port only, no engine edit, no shader edit, `w` untouched):*
+- **A per-draw uniform for landscape draws.** On a shifted pass (`x != 0`), a landscape draw is issued with the stereo uniform
+  `(x·s, 0, −near, 0)` instead of `(x, w0, −near, 0)`, where `s = stereo_sky / 100`. With `w0' = 0` the bracket is exactly 1 for
+  every `w` in `[16, 2^24]`, so the sky moves exactly `s·P` per eye; it no longer follows `stereo_w0` (accepted). `DrawRec` gets a
+  `sky` flag (`key.cls == kLandscape`; landscapes never merge with other classes, `DrawKey`). The streamed pass (shifted only
+  when `stereo_fill 0`) and `replay_pass` switch the uniform when the flag changes and restore the base value at the end of the
+  pass. Centre passes (`x == 0`), flat frames and mono frames issue **no** extra command (`0·s = 0`). The 4-pass replay already
+  changes this uniform between draws and passed on the console (T1 30/30); citro3d flushes dirty uniforms in
+  `C3D_DrawElements` → `C3Di_UpdateContext` → `C3D_UpdateUniforms` (`c3d/uniforms.h`; R1 disassembly).
+- **Landscape edge width.** Edge strips of landscapes reach `b_land = stereo_edge_px_land(stereo_k, stereo_sky) =
+  ceil(K·max(1, near, s))` (K = `stereo_k`/16 = 6: 7 / 8 / 9 at 115 / 130 / 150); walls, floors and rectangles keep `b`. The
+  rasteriser gets `land_edge_` beside `edge_`, used at the three strip sites in `polygon()` when the polygon is a landscape.
+- **Key `stereo_sky N`** (0..400, percent of P). **Default 130** on both paths (the preference and `debug-c3d`). `stereo_sky 0`
+  is today's path: no sky flag, no switch, `b_land = b`: bit-identical to the M9 fix and the baseline of every gate.
+  Test-only `stereo_sky_edge 0|1` (default 1; 0 = landscapes use `b`): the edge negative control.
+- **Counter** `sky_sets` (uniform switches, total and max per frame) on the "stereo final" line.
+- **A sixth calibration quad** in T1 (`stereo_cal 1`): flat, 16x16, `w = kWMax`, drawn with a landscape key in its own column;
+  expected shift `e·kStereoCalP·s` (exact, the existing pixel-centre rule). `kStereoCalQuads` 6; T1 expects 6 of 6. With
+  `stereo_sky 0` the quad's expectation is the ordinary `w = kWMax` shift.
+
+*Candidates (console comparison, user 2026-11-21):* `stereo_sky` 115 / **130** / 150: per eye at slider 1 6.9 / 7.8 / 9.0 px,
+total disparity 13.8 / 15.6 / 18.0 px (today 11.6), about 0.43 / 0.49 / 0.57 degree at an assumed 35 cm (**UNVERIFIED**
+distance; no 3DS-specific limit found). **150 is the comfort ceiling**; the user picks the final default after the console check.
+
+*Known consequence:* the fill's centre pass leaves the sky unshifted, so a depth-edge gap beside the sky shows sky offset by up
+to `s·P` (7.8 px at 130, 5.8 today): a texture seam, judged by eye on the console. The worst depth-edge gap rises from
+`P(1 + near)` to `P(s + near)`.
+
+*Gates (Azahar — non-authoritative; both backends, the software backend with `gxq_budget 3`; 0 warnings):*
+1. **T1** (`stereo_cal 1`) at `stereo_sky` 0 / 115 / 130 / 150: 6 of 6 quads in every frame, `cal_complete = cal_frames`.
+2. **Real-level disparity:** slider full, fill 1, L0 and one more sky level: the sky's horizontal offset between the left and
+   right captures (minimum sum of absolute differences over a sky-only crop, host script `scripts/3ds/tests/sky-disparity.py`,
+   Python `-I`) equals `2·s·P` ± 1 px (11.6 at 0, 13.8 / 15.6 / 18.0).
+3. **No edge strip:** `m9fix-edge-film.cfg` (fill 0, `stereo_gaps 1`) at each value: edge gap per sample no worse than the M9
+   fix figure (3.6 px) + 1 px; negative control `stereo_sky_edge 0` at 150 shows the gap return.
+4. **Mono identity:** `stereo_force 1`, slider 0, `stereo_check 30`: 0 differing pixels; `stereo 0` (mono): `direct_check`
+   unchanged and the `cmdbuf` word counts equal to the same commit at `stereo_sky 0`; captures of a mono run pixel-identical
+   between `stereo_sky 0` and 130.
+5. **Sky-bleed control** `stereo_land_w 16777216` with `stereo_gaps 1` and `stereo_sky 130`: the run completes with the same
+   counters as at `stereo_sky 0` (Azahar draws it; the console is the real control).
+6. **No regressions:** `replay_discards 0`, `w_low 0`, `edge=N/M` as before, `ring_hw_v` within the M9 fix margin, `cmdbuf
+   usage_max <= 0.25`, `gx_high_water <= 24`, `sky_sets` recorded for L0/L6/L20.
+7. **Speed:** @60 on L0/L6/L20 holds 59.6-59.7 fps (the M9 figure).
+8. **OFF build:** `nm build-3ds/alephone.elf | grep -ciE 'citro|C3D_|a1_c3d'` prints 0; host tests for `stereo_edge_px_land`
+   and the sixth calibration quad.
+
+*Console runbook (`NEXT-SPRINT.md` "U1 console check"):* the three candidates and 0 in one session, same level and view, slider
+full; the user judges comfort, the seam beside the sky and whether the sky reads behind the farthest walls; the controls
+`stereo_land_w 16777216` + `stereo_gaps 1` (magenta sky expected, as 2026-11-15) and `stereo_sky_edge 0` at 150 (an edge strip
+expected); T1 at 130; @60 bench L0/L6/L20 with `quiet 1`.
+
 ## 8. Verification without hardware
 
 ### 8.1 In-frame dual render
