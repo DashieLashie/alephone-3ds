@@ -1,0 +1,41 @@
+# UX1 U2 (docs/3ds/MENU.md): the entries the other two scripts do not open, by touch. Marathon 2, with a last film on the
+# card (REPLAY LAST / SAVE LAST enabled). Ends with QUIT (the app exits).
+wait 2500
+log --- CONTINUE: the file dialog, B ---
+touch 86 77
+wait 150
+untouch
+wait 2500
+screens u2e-continue
+tap B
+wait 2500
+log --- REPLAY SAVED: the file dialog, B ---
+touch 86 111
+wait 150
+untouch
+wait 2500
+screens u2e-replay-saved
+tap B
+wait 2500
+log --- SAVE LAST: the save dialog, B ---
+touch 86 145
+wait 150
+untouch
+wait 2500
+screens u2e-save-last
+tap B
+wait 2500
+log --- REPLAY LAST: the film plays, B ends it ---
+touch 234 111
+wait 150
+untouch
+wait 6000
+screens u2e-replay-last
+tap B
+wait 4000
+screens u2e-after-replay
+log --- QUIT: the app exits ---
+touch 234 179
+wait 150
+untouch
+wait 6000

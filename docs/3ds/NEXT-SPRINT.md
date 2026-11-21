@@ -2203,7 +2203,10 @@ boot? Build: `build-3ds-u2/alephone.3dsx` (software) for launches 1-3, `build-3d
    close the lid, open it; tap BEGIN NEW GAME, play a few seconds (HUD + map below), quit to the menu (the menu is back below).
    Pass: every step as in Azahar (`docs/3ds/research/u2-captures/m2-sw/`). From `log.txt`: the line `menu: top picture cleaned
    (..., N ms)`: **the console cost of the fill** (Azahar 591 ms; it is on the boot path).
-2. **Wait at the menu for 30 s** (no input): the demo starts (its HUD and map below); any button returns to the menu (menu below).
+2. **Wait at the menu for 30 s** (no input): the demo starts (its HUD and map below). Leave it with **D-Pad Right** (the menu is
+   back below), then A (BEGIN NEW GAME): the game must start with the magnum, not switched to the fists (critic round 1: a
+   swallowed release once left Next Weapon set). Then hold a finger on BEGIN NEW GAME, press HOME, come back, lift the finger:
+   nothing starts and the cell is not left pressed.
 3. **Infinity and Marathon 1** (`scenario.txt` = `MarathonInfinity`, then `Marathon`; ~4 min each): the menu, D-Pad and a tap on
    PREFERENCES, BEGIN NEW GAME to the first frame. **The user judges** Infinity's fill and M1's logo-on-black.
 4. **GPU build, "GPU (experimental)" preference, 3D slider up** (~4 min): the menu is flat; menu -> game -> menu; HOME at the menu.

@@ -1,8 +1,8 @@
 # MENU: the bottom-screen main menu (UX1 U2)
 
 Branch `3ds-ux1`. Research: `docs/3ds/research/UX1-R2-menu.md` (file:line map, captures and mocks in `research/r2-captures/`).
-Decisions: `docs/3ds/research/UX1-DECISIONS.md` (user, 2026-11-21). Status: **built and gated in Azahar 2026-11-21**
-(`PATCHES.md` 57; results below); console check pending (`NEXT-SPRINT.md` "U2 console check").
+Decisions: `docs/3ds/research/UX1-DECISIONS.md` (user, 2026-11-21). Status: **built 2026-11-21; Azahar gates run after critic round 1** (`PATCHES.md` 57; results below); console check pending
+(`NEXT-SPRINT.md` "U2 console check"). Open after Azahar: the fill's console cost and look, touch-target size with a finger.
 
 ## What changes
 
@@ -19,7 +19,7 @@ the software and GPU renderers' game path. The menu is flat (no stereo), as toda
 
 ```
 +------------------------------------------+
-|  [          BEGIN NEW GAME          ]    |  row 0, one cell, ~288x38
+|  [          BEGIN NEW GAME          ]    |  row 0, one cell, 288 wide, as tall as the others
 |  [ CONTINUE     ] [ PREFERENCES    ]     |  row 1
 |  [ REPLAY SAVED ] [ REPLAY LAST    ]     |  row 2   (REPLAY LAST greyed without a film)
 |  [ SAVE LAST    ] [ CREDITS        ]     |  row 3   (SAVE LAST greyed without a film)
@@ -29,9 +29,11 @@ the software and GPU renderers' game path. The menu is flat (no stereo), as toda
 ```
 
 - Background: the scenario's menu picture (the cleaned one), blurred and darkened, scaled to 320x240.
-- Pills: the scenario's dialog theme (`get_theme_image/font/color(BUTTON_WIDGET, state, ...)`, `sdl_dialogs.h`), the recipe of
-  `w_button_base::draw` (left cap, stretched centre, right cap, text); states DEFAULT / ACTIVE (the cursor) / DISABLED (greyed)
-  / PRESSED (finger down). Every scenario gets its own look (M2/Infinity gold on dark, M1 its theme), no assets of ours.
+- Pills: the active dialog theme (`get_theme_image/font/color(BUTTON_WIDGET, state, ...)`, `sdl_dialogs.h`), the recipe of
+  `w_button_base::draw` (left cap, stretched centre, right cap, text); states DEFAULT / ACTIVE (the cursor, plus a 2 px frame)
+  / DISABLED (greyed) / PRESSED (finger down). Pill height = the theme's cap height when it is 20-32 px (28 in the default
+  theme); otherwise the theme's colours draw plain pills 26 px tall. The menu looks like that scenario's dialogs, no assets of
+  ours (see Results: which theme is active).
 - Short labels (user decision: style B): CONTINUE, REPLAY SAVED, REPLAY LAST, SAVE LAST; the rest as the engine words them.
 - Hidden: GATHER / JOIN NETWORK GAME (`A1_NO_NETWORK`), the centre button and the singleton level.
 
@@ -45,9 +47,13 @@ the software and GPU renderers' game path. The menu is flat (no stereo), as toda
   (the engine's own "press, release inside" rule); the cell shows PRESSED while the finger is on it. A tap on a greyed entry or
   between cells does nothing.
 - **B, START, the other buttons**: nothing (as today).
-- Activation goes through one `SDL_USEREVENT` (hook H4), handled in the engine's event loop, never from the event filter.
-- The port swallows D-Pad and A at the main menu only while the custom menu owns the bottom screen; everywhere else
-  (dialogs, the demo, games, fallback scenarios) input is untouched.
+- Activation goes through a registered SDL user event (hook H4), handled at the top of the engine's `process_event`, never
+  from the event filter; it stops a running fade first, as the engine's key and click paths do.
+- The port takes D-Pad and A presses (`SDL_CONTROLLERBUTTONDOWN`) while the custom menu is up and no dialog is open
+  (`menu_input_active()`: state `_display_main_menu`, `top_dialog == nullptr`), also in the moment before its repaint takes the
+  bottom screen back. **Releases always reach the engine** (critic round 1: a swallowed release left `button_values[]` set, e.g.
+  Next Weapon after leaving the demo with D-Pad Right). Everywhere else (dialogs, the demo, games, fallback scenarios) input is
+  untouched.
 - The demo countdown keeps its upstream behaviour (not reset by moving the cursor; user default).
 
 ## Scenarios
@@ -59,10 +65,12 @@ the software and GPU renderers' game path. The menu is flat (no stereo), as toda
 | Marathon 1 | logo and copyright on black | the menu is composed from shapes; fill the widget panel's area with black |
 | anything else | **fallback**: today's menu and legend, unchanged | `main_menu_custom()` is false |
 
-A scenario is supported when it is one of the three (by the scenario's MML name, which `Marathon 2.mml`, `Marathon
-Infinity.mml` and `Marathon.mml` set) **and** the rectangles of the visible entries are non-empty and inside the picture.
-The cleaned picture is computed once, on the first menu display, and cached (640x480, 1.2 MiB at 32 bit; freed when a game
-starts and rebuilt on return, or kept: decided by the measurement of the first fill on the console).
+A scenario is supported when its `<scenario id=...>` is one of "Marathon 2", "Marathon Infinity" or (with M1 shapes)
+"Marathon 1.2" (set by `Marathon 2.mml`, `Marathon Infinity.mml`, `Marathon.mml`), the rectangles of the visible entries are
+non-empty and inside 640x480, and `debug-input` is off (its log owns the bottom screen). The cleaned picture is made once, on
+the first menu display, and kept for the run: 640x386 RGB888 for M2/Infinity (~1 MB), 640x480 for M1 (~1.2 MB); with the
+backdrop and the bottom surface (320x240 RGB888, ~300 KB each) about 1.6-1.8 MB stay allocated. The fill's transient peak is
+about 6 MB (the pyramid's level 0 is 16 bytes a pixel, ~4 MB, plus the coarser levels and the output buffer), freed at once.
 
 ## The fill (as built)
 
@@ -77,7 +85,9 @@ Iterations, all Azahar (`docs/3ds/research/u2-captures/`): smooth only (olive sm
 (logo letters copied in), detail from nebula only, margin 6 -> 12, emblem's dark corners filled, gold excluded as a source (as
 built). The result still reads as a darker patch where the buttons were: the artist darkened the nebula behind them. The user
 judges it on the console. Cost: **591 ms in Azahar** for M2 (84 903 pixels filled), 598 ms for Infinity; M1 needs no fill
-(the picture is recomposed without the button panel). Console time: to measure (boot path, `NEXT-SPRINT.md` U2 runbook).
+(the picture is recomposed without the button panel). Console time: to measure (boot path, `NEXT-SPRINT.md` U2 runbook). If
+it costs more than ~0.3 s on the console, the cleaned picture can be cached on the SD card (keyed by the Images file's size and
+date and the scenario id) instead of rebuilt each boot: an open point for after the console run (critic round 1, finding 7).
 
 ## Engine hooks (one `PATCHES.md` entry, next free number at build time; ppcheck on the three TUs)
 
@@ -85,8 +95,8 @@ judges it on the console. Cost: **591 ms in Azahar** for M2 (84 903 pixels fille
 | --- | --- | --- |
 | H1 | `Source_Files/Misc/interface.cpp` `update_interface_display()` | `a1_3ds::menu_frame_begin()` / `menu_frame_end()` around `draw_intro_screen()` when the state is `_display_main_menu` |
 | H2 | `interface.cpp` `draw_button()` and `draw_powered_by_aleph_one()` | `if (a1_3ds::main_menu_custom()) return;` |
-| H3 | `Source_Files/RenderOther/images.cpp` `draw_full_screen_pict_resource_from_images()` | for `MAIN_MENU_BASE`: the port supplies the cached cleaned picture; on the first call the engine draws and the port captures and cleans the surface |
-| H4 | `Source_Files/shell.cpp` `process_event()` | `case SDL_USEREVENT:` at `_display_main_menu` → `do_menu_item_command(mInterface, code, false)` |
+| H3 | `Source_Files/RenderOther/images.cpp` `draw_full_screen_pict_resource_from_images()` | for `MAIN_MENU_BASE`: the port's cached cleaned picture (`menu_top_picture()`; the port decodes the PICT itself, or recomposes M1's shapes) is drawn with `draw_picture_surface()` |
+| H4 | `Source_Files/shell.cpp` `process_event()` | first line: `if (a1_3ds::menu_event(event)) return;` (the registered event type; the port checks the state and `enabled_item`, then `do_menu_item_command(mInterface, item, false)`) |
 
 Declarations in a header under `ports/3ds/include/` that engine TUs include behind `#ifdef A1_PLATFORM_3DS` (no `<3ds.h>`).
 
@@ -97,7 +107,9 @@ cache, the bottom renderer (theme skin), hit-testing, the cursor, the event for 
 the menu while it owns the screen; `bottom_game(false)` returns early during a menu present; D-Pad/A interception at the menu;
 `on_resume` redraws. The bottom list is redrawn and presented only when it changes (cursor, pressed cell, first frame,
 `bottom_force_redraw()`). The menu never takes the bottom screen while the DSP notice, the `debug-input` log or an error screen
-is up. The legend text drops "This screen covers the top screen's menu" where it is no longer true, or keeps it for dialogs.
+is up (`bottom_menu_allowed()`; the bracket only keeps the screen when the take can succeed). A press cut off by HOME or
+sleep is cleared on resume. The legend text is unchanged: it now shows only behind dialogs and other screens, where "this
+screen covers the top screen's menu" (touch as a pointer) is still true.
 
 ## Gates (Azahar — non-authoritative, then the console)
 
@@ -113,12 +125,15 @@ is up. The legend text drops "This screen covers the top screen's menu" where it
    no stereo on menus.
 6. ppcheck IDENTICAL (or `__LINE__`-only), 0 warnings, the OFF build's `nm | grep -ciE 'citro|C3D_|a1_c3d'` prints 0, the host
    build unaffected.
-7. Measured: time of the first picture clean (log mark), menu repaint cost before/after (H3 removes a per-repaint decode).
+7. Measured: time of the first picture clean (log mark `menu: top picture cleaned`). (H3 also spares the 30 Hz repaint the
+   PICT decode; not measured separately.)
 
 ## Results (Azahar — non-authoritative, 2026-11-21)
 
-Script `scripts/3ds/tests/input/30-bottom-menu.txt` (D-Pad pass, A, press-slide-off, taps between cells, Preferences by touch,
-HOME 2 s, sleep 2 s, About, Credits, BEGIN NEW GAME by touch, the game); captures in `docs/3ds/research/u2-captures/`.
+Scripts `scripts/3ds/tests/input/30-bottom-menu.txt` (D-Pad pass, A, press-slide-off, taps between cells, Preferences by
+touch, HOME 2 s, sleep 2 s, About, Credits, BEGIN NEW GAME by touch, the game), `31-bottom-menu-flows.txt` (the demo, game and
+back, finger across HOME), `32-bottom-menu-entries.txt` (the remaining entries); captures in `docs/3ds/research/u2-captures/`
+(a selection; the full sets were not kept in git).
 
 | Run | Build | Result |
 | --- | --- | --- |
@@ -127,6 +142,10 @@ HOME 2 s, sleep 2 s, About, Credits, BEGIN NEW GAME by touch, the game); capture
 | Marathon 1 | same | pass: every step; the logo on black, the System 7 theme below; the level loads ~3 s slower than M2's, so the script waits 15 s before the game capture |
 | Marathon 2, GPU | `build-3ds-c3d`, `u2-menu-gpu.cfg` (direct mode, stereo on, slider forced 100) | pass: same flow; the menu's left and right eye captures identical (flat); the game in direct mode, 0 fallbacks |
 | Marathon 2, Classic | `build-3ds-u2`, `bottom_screen="2"` | pass: the menu as above; in game the halved 640x480 view with the HUD on top and the legend below; the quit dialog |
+| **After critic round 1** (`build-3ds-u3`: the round-1 fixes, plus U3's boot changes) | | |
+| Hand-offs, `31-bottom-menu-flows.txt` | Marathon 2 | pass: 33 s idle starts the demo (HUD + map below); D-Pad Right ends it, the menu is back below; A starts a game holding the magnum (no stray Next Weapon); START, A (yes) returns to the menu with the menu below; a finger held on BEGIN NEW GAME across HOME starts nothing; the D-Pad still moves the cursor |
+| Entries, `32-bottom-menu-entries.txt` + a QUIT run | Marathon 2 | pass: CONTINUE, REPLAY SAVED, SAVE LAST open their dialogs (legend below), B closes them; REPLAY LAST plays the last film; QUIT ends the main loop and the app exits |
+| Fallback | a copy of M2 with `id="Fallback Test"` | pass: log `classic main menu`; the top screen shows today's menu with its buttons and the Aleph One badge |
 
 Findings:
 - **The active dialog theme is Aleph One's default theme** (grey text, white active, orange pressed) for M2 and Infinity, and
@@ -140,6 +159,4 @@ Findings:
 
 ## Console runbook
 
-In `NEXT-SPRINT.md` "U2 console check" once built: the three scenarios (via `scenario.txt`), D-Pad-only and touch-only passes
-through every entry, Preferences open/close, HOME and sleep at the menu, the demo, return from a game; the user judges the
-top-screen fill, the bottom look and the touch targets.
+`NEXT-SPRINT.md` "U2 console check".

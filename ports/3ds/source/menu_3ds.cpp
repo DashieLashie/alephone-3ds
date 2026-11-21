@@ -55,6 +55,7 @@ namespace a1_3ds {
 
 double elapsed_ms();                     // a1_3ds_platform.cpp
 bool bottom_take_for_menu();             // input_3ds.cpp
+bool input_debug_enabled();              // input_3ds.cpp
 
 namespace {
 
@@ -116,11 +117,20 @@ SDL_Rect cell_rect(int pill_h, const Entry& e)
 	return SDL_Rect{e.col == 0 ? 16 : 164, y, 140, pill_h};
 }
 
+// The theme's button images are used when their height suits the grid (20-32 px); otherwise the
+// theme's colours draw the pills.
+bool theme_caps_usable()
+{
+	if (!use_theme_images(BUTTON_WIDGET))
+		return false;
+	SDL_Surface* l = get_theme_image(BUTTON_WIDGET, DEFAULT_STATE, BUTTON_L_IMAGE);
+	return l && l->h >= 20 && l->h <= 32;
+}
+
 int pill_height()
 {
-	if (use_theme_images(BUTTON_WIDGET))
-		if (SDL_Surface* l = get_theme_image(BUTTON_WIDGET, DEFAULT_STATE, BUTTON_L_IMAGE))
-			return std::max(20, std::min(l->h, 32));
+	if (SDL_Surface* l = theme_caps_usable() ? get_theme_image(BUTTON_WIDGET, DEFAULT_STATE, BUTTON_L_IMAGE) : nullptr)
+		return l->h;
 	return 26;
 }
 
@@ -521,7 +531,7 @@ void draw_label(const char* text, const SDL_Rect& r, uint32_t pixel)
 
 void draw_pill(const SDL_Rect& r, int state)
 {
-	if (use_theme_images(BUTTON_WIDGET))
+	if (theme_caps_usable())
 	{
 		SDL_Surface* left = get_theme_image(BUTTON_WIDGET, state, BUTTON_L_IMAGE);
 		SDL_Surface* right = get_theme_image(BUTTON_WIDGET, state, BUTTON_R_IMAGE);
@@ -665,7 +675,8 @@ void decide_support()
 {
 	const std::string id = Scenario::instance()->GetID();
 	s_m1 = shapes_file_is_m1();
-	const bool known = id == "Marathon 2" || id == "Marathon Infinity" || (s_m1 && id == "Marathon 1.2");
+	// debug-input logs on the bottom screen, so the menu cannot have it: the classic menu then.
+	const bool known = !input_debug_enabled() && (id == "Marathon 2" || id == "Marathon Infinity" || (s_m1 && id == "Marathon 1.2"));
 	bool rects_ok = true;
 	if (known && !s_m1)
 		for (const Entry& e : kEntries)
@@ -754,6 +765,7 @@ void menu_bottom_lost()
 
 void menu_force_redraw()
 {
+	s_pressed = -1;   // a press cut off by HOME or sleep never sees its release
 	s_dirty = true;
 }
 
@@ -764,10 +776,15 @@ void menu_displayed()
 	s_dirty = true;
 }
 
+// D-Pad and A belong to the menu: it is up and no dialog is open (the engine's highlight is not drawn,
+// so the engine must not act on them either, even before the repaint takes the bottom screen).
+bool menu_input_active()
+{
+	return s_support == Support::Custom && get_game_state() == _display_main_menu && top_dialog == nullptr;
+}
+
 bool menu_button(int controller_button)
 {
-	if (!s_owned)
-		return false;
 	switch (controller_button)
 	{
 		case SDL_CONTROLLER_BUTTON_DPAD_UP: move(-1, 0); break;
@@ -817,7 +834,11 @@ bool menu_event(const SDL_Event& e)
 	if (s_event_type == 0 || e.type != s_event_type)
 		return false;
 	if (get_game_state() == _display_main_menu && enabled_item(static_cast<short>(e.user.code)))
+	{
+		if (!interface_fade_finished())
+			stop_interface_fade();   // as the engine's key and click paths do (shell.cpp, interface.cpp)
 		do_menu_item_command(mInterface, static_cast<short>(e.user.code), false);
+	}
 	return true;
 }
 
