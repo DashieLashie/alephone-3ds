@@ -2681,10 +2681,11 @@ console run. Accepted: B no longer finds a plugin nested inside another plugin's
 | B | `XML/Plugins.cpp` `ParseDirectory()`: no recursion below a folder that holds `Plugin.xml`, no modification-time stat (`Files/FileHandler.cpp/.h` `ReadDirectory(vec, want_dates)`) | 59 | 2.2-2.5 s |
 | C | `Sound/SoundFile.cpp`: a sound definition's headers read on first use (`M2SoundFile::GetSoundDefinition`), not all 2 x 487 at every `Open` (twice at boot) | 60 | 2.0 s (+1.0 s per return) |
 | D | `Files/resource_manager.cpp` `read_map()`: a real resource map (`Map.sceA`, 210 refs) read in one block and parsed from memory | 58 | 0.45 s (+0.45 s per return) |
-| E | `Files/resource_manager.cpp` `open_res_file()`: on the 3DS the plain name first; the `.rsrc` / `.resources` / `/..namedfork/rsrc` variants only if it does not open | 58 | 0.1-0.35 s |
+| E | `Files/resource_manager.cpp` `open_res_file()`: on the 3DS the plain name first; the `.rsrc` / `.resources` / `/..namedfork/rsrc` variants only if it does not open. Saves only on files that are resource files under their plain name (MacBinary `Map.sceA`, `Images.imgA`, M1's files); a wad such as `Shapes.shpA` still tries the sidecars | 58 | 0.1-0.35 s |
 
-*Gates:* each change measured before and after: Azahar with the existing boot marks (`PATCHES.md` 41; Azahar's SD model differs
-from the console's, so call counts are the comparison there), then **the console decides** (one CIA or 3dslink boot with the
+*Gates:* measured before and after: Azahar with the existing boot marks (`PATCHES.md` 41; Azahar's SD model differs from the
+console's: the steps that moved show which change acted, the per-change call counts are R3's, from its instrumented prototype),
+then **the console decides** (one CIA or 3dslink boot with the
 marks): a change is kept only if it saves **>= 0.3 s on the console** and changes nothing visible; the marks stay. Behaviour checks:
 the plugin list is unchanged (6 plugins with the M2 card), a Load Test run (`--load-test`) loads levels and plays sounds with no
 error, the menu/game/menu round trip works, M1 and Infinity boot to the menu. ppcheck on every changed TU; 0 warnings; the OFF
@@ -2694,11 +2695,15 @@ build's `nm` rule.
 
 ### Boot time, UX1 — Azahar results (non-authoritative, 2026-11-22)
 
-`build-3ds-u2` (before: the U2 commit) against `build-3ds-u3` (A-E), Marathon 2, software build, `--screens --timeout 60`, no
-input (the intro screen waits). Azahar's SD model is not the console's (a path operation ~25 ms there, ~8 ms on the console; a
+Before: a build of the U2 tree before any U3 edit (log `build-3ds/hw/ux1-azahar/before-u2-m2.log`; its "sounds file opened"
+step, 457 ms, is the old eager load); after: `build-3ds-u3` (A-E; `after-u3-m2.log`). Marathon 2, software build,
+`--screens --timeout 60`, no input (the intro screen waits). The other runs' logs are beside them (Load Test, Infinity, M1:
+`u2-*` before, `u3-*` after). Note (critic round 1): `build-3ds-u2` was later relinked from the tree with U3 in it; the frozen
+reference for the console is `build-3ds/hw/ux1-ref/alephone-u2-4d5dc0108.3dsx` (built from a clean worktree of `4d5dc0108`;
+`nm -C` shows no `ReadDirectory(..., bool)`). Azahar's SD model is not the console's (a path operation ~25 ms there, ~8 ms on the console; a
 1 KB read 0.45 against 1.7 ms): the figures show which steps moved, the console decides how much.
 
-| Step (boot marks) | Before (ms) | After (ms) | Change | By |
+| Step (boot marks) | Before (ms) | After (ms) | Change | Attributed to (inferred from the step) |
 | --- | ---: | ---: | --- | --- |
 | base MML loaded -> fonts and plugins | 10 608 | 1 802 | -8.8 s | B (E a little) |
 | sound: sounds file opened | 457 | 70 | -0.39 s | C |
@@ -2723,5 +2728,7 @@ Behaviour checks (all pass):
 - The menu/game/menu round trip and the demo (`31-bottom-menu-flows.txt` on `build-3ds-u3`).
 - 0 warnings; OFF build `nm | grep -ciE 'citro|C3D_|a1_c3d'` = 0.
 
-Not separated in Azahar: E's share (its failed opens are spread over several steps; the console run decides whether E alone
-clears the 0.3 s bar, `NEXT-SPRINT.md` "U3 console check").
+Not separated in Azahar: E's share (its failed opens are spread over several steps, among them "environment: map file", where D
+is judged too; the console run decides whether E alone clears the 0.3 s bar, `NEXT-SPRINT.md` "U3 console check").
+After critic round 1, B's root rule (a `Plugin.xml` directly in `Plugins/` hides nothing): the Plugins list is still
+pixel-identical to the reference's.

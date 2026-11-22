@@ -456,13 +456,17 @@ bool PluginLoader::ParseDirectory(FileSpecifier& dir)
 #ifdef A1_PLATFORM_3DS
 	// No modification times, and nothing below a plugin's own folder is searched: its resources (images,
 	// fonts, HUD sets) are not plugins, and every entry is a stat on the SD card, about 8 ms each
-	// (docs/3ds/PERF.md "Boot time, UX1" B). A plugin inside another plugin's folder is not found.
+	// (docs/3ds/PERF.md "Boot time, UX1" B). A plugin inside another plugin's folder is not found. Not at the
+	// root: a Plugin.xml directly in a Plugins folder does not hide the plugin folders beside it.
+	static int depth = 0;   // 0: a Plugins folder (Plugins::enumerate); main thread only
+	struct DepthGuard { DepthGuard() { ++depth; } ~DepthGuard() { --depth; } } depth_guard;
 	if (!dir.ReadDirectory(de, false))
 		return false;
 	bool is_plugin_folder = false;
-	for (const auto& e : de)
-		if (!e.is_directory && e.name == "Plugin.xml")
-			is_plugin_folder = true;
+	if (depth > 1)
+		for (const auto& e : de)
+			if (!e.is_directory && e.name == "Plugin.xml")
+				is_plugin_folder = true;
 #else
 	if (!dir.ReadDirectory(de))
 		return false;

@@ -1248,13 +1248,18 @@ measurements `PERF.md` "Boot time, UX1"). The console boot is bound by SD-card l
 59. **`XML/Plugins.cpp` `PluginLoader::ParseDirectory()`, `Files/FileHandler.cpp/.h` `ReadDirectory(vec, want_dates)`.**
     `ParseDirectory` lists without modification times (`want_dates false`: no `last_write_time` stat per entry) and does not
     recurse into the sub-folders of a folder that holds `Plugin.xml` (the plugin's own resources: 280 of the 381 stats of a
-    boot with the M2 card's plugins). `.zip` files in it are still searched. **Lost:** a plugin inside another plugin's folder.
+    boot with the M2 card's plugins), except at the root (a `Plugins` folder itself; a static depth count, main thread only,
+    added after critic round 1: a `Plugin.xml` directly in `Plugins/` must not hide the plugin folders beside it). `.zip`
+    files in it are still searched. **Lost:** a plugin inside another plugin's folder.
     `ReadDirectory`'s default (`want_dates true`) keeps every other caller as upstream.
 60. **`Sound/SoundFile.cpp`.** `M2SoundFile::Open()` no longer loads every definition's headers (2 sources x 487 sounds, a seek
     and a 64-byte read each, about 1 s on the console, twice at boot and once per return to the menu);
     `M2SoundFile::GetSoundDefinition()`, the only way to a definition, loads them when `sounds.size()` differs from
     `permutations` (an empty definition counts as loaded; a failed load leaves none and is tried again). `SoundDefinition::Load`
     resizes, so a second load is harmless. Every caller is on the main thread (the audio threads get finished `SoundData`).
+    Known (critic round 1, accepted): a definition whose load fails (a damaged Sounds file) is read again at each
+    `GetSoundDefinition`, a seek and a read each time; and `GetSoundHeader` indexes its empty `sounds` as upstream already did
+    after a failed eager load. Intact files load once.
 
 **Non-3DS check** (2026-11-22, `ppcheck.sh "resource_manager.cpp FileHandler.cpp FileHandler.h SoundFile.cpp Plugins.cpp"
 "resource_manager.cpp FileHandler.cpp SoundFile.cpp Plugins.cpp"`, both volumes): `FileHandler.cpp` and `SoundFile.cpp`

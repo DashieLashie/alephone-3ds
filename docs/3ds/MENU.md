@@ -146,6 +146,7 @@ back, finger across HOME), `32-bottom-menu-entries.txt` (the remaining entries);
 | Hand-offs, `31-bottom-menu-flows.txt` | Marathon 2 | pass: 33 s idle starts the demo (HUD + map below); D-Pad Right ends it, the menu is back below; A starts a game holding the magnum (no stray Next Weapon); START, A (yes) returns to the menu with the menu below; a finger held on BEGIN NEW GAME across HOME starts nothing; the D-Pad still moves the cursor |
 | Entries, `32-bottom-menu-entries.txt` + a QUIT run | Marathon 2 | pass: CONTINUE, REPLAY SAVED, SAVE LAST open their dialogs (legend below), B closes them; REPLAY LAST plays the last film; QUIT ends the main loop and the app exits |
 | Fallback | a copy of M2 with `id="Fallback Test"` | pass: log `classic main menu`; the top screen shows today's menu with its buttons and the Aleph One badge |
+| Hand-offs on a clean build of `4d5dc0108` (no U3; critic round 2, point 2) | Marathon 2 | pass: `31-bottom-menu-flows.txt`, the same steps; the menu captures after the demo, after the game, after HOME and after the D-Pad pixel-identical to the `build-3ds-u3` run |
 
 Findings:
 - **The active dialog theme is Aleph One's default theme** (grey text, white active, orange pressed) for M2 and Infinity, and
