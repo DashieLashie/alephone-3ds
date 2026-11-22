@@ -2666,3 +2666,62 @@ the same at 0 and 130).
 behind the farthest walls), the two controls (`stereo_land_w 16777216` expecting the magenta sky; `stereo_sky_edge 0` at 150 expecting an edge
 strip), T1 at 130 (the first hardware run of `w0' = 0` in the uniform, **UNVERIFIED**), the bench @60 with `quiet 1` and `gpu_ms view`.
 The user picks the final default after it (130 is the working default; 150 is the comfort ceiling).
+
+## Boot time, UX1 (U3; spec 2026-11-21, branch `3ds-ux1`)
+
+Research: `docs/3ds/research/UX1-R3-boot.md` (call counts from an instrumented Azahar build, scaled with constants fitted to the
+console log `build-3ds/hw/cia-0.1.0-beta1/log.txt`: a path operation ~8 ms, a 1 KB read ~1.7 ms, a seek ~0.2 ms). User
+decisions 2026-11-21: **keep the intro screen**; the goal, **the menu in under 10 s on the console**, is measured to
+`initialize_application()` done (the intro skipped by a button); build A, B, C, then D and E; F (TTF cache) only after a
+console run. Accepted: B no longer finds a plugin nested inside another plugin's folder.
+
+| # | Change (engine edit, fenced `#ifdef A1_PLATFORM_3DS`) | Patch | Console model saving |
+| --- | --- | --- | ---: |
+| A | `Files/resource_manager.cpp` `res_file_t::read_map()`: the header check in 64 bits (the `uint32` sum wraps for `Shapes.shpA`, a wad, whose bytes 12-15 are `0xFFFFFFFF`; the map walk then reads garbage, 830 reads + 1 659 seeks, four times per boot) | 58 | 3.3 s (+1.6 s per return to the menu) |
+| B | `XML/Plugins.cpp` `ParseDirectory()`: no recursion below a folder that holds `Plugin.xml`, no modification-time stat (`Files/FileHandler.cpp/.h` `ReadDirectory(vec, want_dates)`) | 59 | 2.2-2.5 s |
+| C | `Sound/SoundFile.cpp`: a sound definition's headers read on first use (`M2SoundFile::GetSoundDefinition`), not all 2 x 487 at every `Open` (twice at boot) | 60 | 2.0 s (+1.0 s per return) |
+| D | `Files/resource_manager.cpp` `read_map()`: a real resource map (`Map.sceA`, 210 refs) read in one block and parsed from memory | 58 | 0.45 s (+0.45 s per return) |
+| E | `Files/resource_manager.cpp` `open_res_file()`: on the 3DS the plain name first; the `.rsrc` / `.resources` / `/..namedfork/rsrc` variants only if it does not open | 58 | 0.1-0.35 s |
+
+*Gates:* each change measured before and after: Azahar with the existing boot marks (`PATCHES.md` 41; Azahar's SD model differs
+from the console's, so call counts are the comparison there), then **the console decides** (one CIA or 3dslink boot with the
+marks): a change is kept only if it saves **>= 0.3 s on the console** and changes nothing visible; the marks stay. Behaviour checks:
+the plugin list is unchanged (6 plugins with the M2 card), a Load Test run (`--load-test`) loads levels and plays sounds with no
+error, the menu/game/menu round trip works, M1 and Infinity boot to the menu. ppcheck on every changed TU; 0 warnings; the OFF
+build's `nm` rule.
+
+*Console runbook:* `NEXT-SPRINT.md` "U3 console check".
+
+### Boot time, UX1 — Azahar results (non-authoritative, 2026-11-22)
+
+`build-3ds-u2` (before: the U2 commit) against `build-3ds-u3` (A-E), Marathon 2, software build, `--screens --timeout 60`, no
+input (the intro screen waits). Azahar's SD model is not the console's (a path operation ~25 ms there, ~8 ms on the console; a
+1 KB read 0.45 against 1.7 ms): the figures show which steps moved, the console decides how much.
+
+| Step (boot marks) | Before (ms) | After (ms) | Change | By |
+| --- | ---: | ---: | --- | --- |
+| base MML loaded -> fonts and plugins | 10 608 | 1 802 | -8.8 s | B (E a little) |
+| sound: sounds file opened | 457 | 70 | -0.39 s | C |
+| terminals, shape handler | 846 | 204 | -0.64 s | A |
+| fades, images | 168 | 112 | -0.06 s | E |
+| environment: map file | 269 | 90 | -0.18 s | D, E |
+| environment: shapes file | 861 | 225 | -0.64 s | A |
+| environment: sounds file | 468 | 66 | -0.40 s | C |
+| dialogs (theme), directories, base MML, ... | | | within 10 ms | (untouched) |
+| **`initialize_application()` done** | **19 726** | **8 526** | **-11.2 s** | |
+| time to main menu (intro not skipped) | 28 768 | 17 570 | -11.2 s | |
+
+Infinity: `initialize_application()` done 22 374 -> 10 916 ms; Marathon 1: 22 186 -> 11 020 ms (both with the Load Test).
+
+Behaviour checks (all pass):
+- **Plugins:** Preferences > Plugins pixel-identical between the two builds (6 plugins, same states).
+- **Sounds (C):** the Load Test (`--load-test`, `15-load-test.txt`): level 0 and level 1 load, both saves, sounds play, 0 audio
+  underruns; "monster sounds" 471 ms against 436 ms (the headers now read at first use: +35 ms on the first level, against
+  -0.8 s at boot). Infinity and Marathon 1 the same (84.7 / 98.2 ms against 80.8 / 95.9 ms).
+- **Map/resources (D, E):** Infinity and M1 boot, load levels and show their menus; no error in the logs (the only matches are
+  Azahar's 62 `VK_ERROR_FEATURE_NOT_PRESENT` warnings, the same in both builds).
+- The menu/game/menu round trip and the demo (`31-bottom-menu-flows.txt` on `build-3ds-u3`).
+- 0 warnings; OFF build `nm | grep -ciE 'citro|C3D_|a1_c3d'` = 0.
+
+Not separated in Azahar: E's share (its failed opens are spread over several steps; the console run decides whether E alone
+clears the 0.3 s bar, `NEXT-SPRINT.md` "U3 console check").

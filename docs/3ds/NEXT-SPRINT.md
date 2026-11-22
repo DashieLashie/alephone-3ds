@@ -2212,3 +2212,22 @@ boot? Build: `build-3ds-u2/alephone.3dsx` (software) for launches 1-3, `build-3d
 4. **GPU build, "GPU (experimental)" preference, 3D slider up** (~4 min): the menu is flat; menu -> game -> menu; HOME at the menu.
 
 Afterwards: put `scenario.txt` back to the user's own line; this check uses no `debug-*` file.
+
+## U3 console check (boot time; ~20 min, 3-6 boots; when the user is at the console)
+
+**Not run yet** (written 2026-11-22 with the U3 build, branch `3ds-ux1`; spec and Azahar results `PERF.md` "Boot time, UX1",
+patches `PATCHES.md` 58-60). Question: how much of the 13.6 s to "environment: sounds file" (CIA 0.1.0-beta1) is left, and does
+each change clear the 0.3 s bar? Builds: `build-3ds-u3/alephone.3dsx` (A-E) and, as the reference, `build-3ds-u2/alephone.3dsx`
+(the same tree without U3). Through 3dslink both: the CIA reference in `build-3ds/hw/cia-0.1.0-beta1/log.txt` was a CIA boot, so
+the first pair is 3dslink against 3dslink. No `debug-*` file on the card. **Press A at the intro screen at once** (the goal is
+measured to `initialize_application() done`).
+
+1. Boot the reference, then U3; then U3 again (SD caches warm). Fetch `log.txt` (and `log.prev.txt`) after each.
+2. From the logs: `initialize_application() done`, and the steps "fonts and plugins" (from "base MML loaded"), "sounds file
+   opened", "terminals, shape handler", "environment: map file / shapes file / sounds file". Goal: **`initialize_application()`
+   done under 10 s** (model: ~5.6-5.9 s). Each of A (shapes steps), B (fonts and plugins), C (sounds steps), D (map file) must
+   save >= 0.3 s; E is spread out: if the total stays inside the model's E share, keep it; if in doubt, one boot of a build
+   without E decides (`#ifdef` the plain-name-first block out).
+3. Quit a game to the menu once on each build: "finish_game" + the environment reload (model: 3.2 s -> ~0.6 s).
+4. Check: the Plugins list, a level with sound, the menu.
+5. Also read `menu: top picture cleaned (..., N ms)` (U2's fill on the boot path; the SD cache is the open point if > 0.3 s).

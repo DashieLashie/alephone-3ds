@@ -437,6 +437,7 @@ bool M2SoundFile::Open(FileSpecifier& SoundFileSpec)
 		}
 	}
 
+#ifndef A1_PLATFORM_3DS
 	// load all the headers
 	for (int source = 0; source < source_count; ++source) 
 	{
@@ -445,6 +446,10 @@ bool M2SoundFile::Open(FileSpecifier& SoundFileSpec)
 			sound_definitions[source][i].Load(*sound_file, true);
 		}
 	}
+#endif
+	// A1_PLATFORM_3DS: a definition's headers are read when it is first asked for (GetSoundDefinition):
+	// all 2 x 487 at every Open cost a seek and a read each on the SD card, about 1 s, twice at boot
+	// (docs/3ds/PERF.md "Boot time, UX1" C).
 
 	// keep the sound file opened
 	opened_sound_file = std::move(sound_file);
@@ -460,7 +465,19 @@ void M2SoundFile::Close()
 SoundDefinition* M2SoundFile::GetSoundDefinition(int source, int sound_index)
 {
 	if (source < sound_definitions.size() && sound_index < sound_definitions[source].size())
+#ifdef A1_PLATFORM_3DS
+	{
+		// Loaded means one header per permutation (none for an empty definition); a failed load
+		// leaves none and is tried again next time.
+		SoundDefinition* definition = &sound_definitions[source][sound_index];
+		if (definition->sounds.size() != static_cast<size_t>(std::max<int16>(definition->permutations, 0)) &&
+		    opened_sound_file)
+			definition->Load(*opened_sound_file, true);
+		return definition;
+	}
+#else
 		return &sound_definitions[source][sound_index];
+#endif
 	else
 		return 0;
 }

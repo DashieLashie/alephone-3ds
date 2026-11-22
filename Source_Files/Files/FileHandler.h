@@ -338,7 +338,12 @@ public:
 	bool MakeDirectory();
 	
 	// Return directory contents (following symlinks), excluding dot-prefixed files
+#ifdef A1_PLATFORM_3DS
+	// want_dates false: no modification time, one stat less per entry (docs/3ds/PERF.md "Boot time, UX1" B)
+	bool ReadDirectory(vector<dir_entry> &vec, bool want_dates = true);
+#else
 	bool ReadDirectory(vector<dir_entry> &vec);
+#endif
 	vector<dir_entry> ReadDirectory() {vector<dir_entry> vec; ReadDirectory(vec); return vec;}
 	
 	// Return the names of all entries in a ZIP archive

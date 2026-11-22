@@ -187,6 +187,61 @@ void initialize_resources(void)
 }
 
 
+#ifdef A1_PLATFORM_3DS
+// res_file_t::read_map's type and reference lists, parsed from the map block read at once. The same
+// arithmetic and the same checks as the streaming code (IDs and counts read as unsigned 16-bit values,
+// counts + 1). Returns 1 when parsed, 0 when the streaming code would return false, -1 when a list lies
+// outside the block (the caller then runs the streaming code).
+static int read_map_block(SDL_RWops *f, uint32 map_offset, uint32 map_size, uint32 data_offset, uint32 file_size,
+                          map<uint32, map<int, uint32> > &types)
+{
+	if (map_size < 28 || map_size > 1024 * 1024)
+		return -1;
+	vector<uint8> b(map_size);
+	if (SDL_RWseek(f, map_offset, SEEK_SET) < 0 || SDL_RWread(f, b.data(), 1, map_size) != map_size)
+		return -1;
+	auto be16 = [&b](uint32 o) { return uint32((b[o] << 8) | b[o + 1]); };
+	auto be32 = [&b](uint32 o) { return (uint32(b[o]) << 24) | (uint32(b[o + 1]) << 16) | (uint32(b[o + 2]) << 8) | b[o + 3]; };
+
+	const uint32 type_list_offset = map_offset + be16(24);
+	if (type_list_offset >= file_size) {
+		logTrace("file's resource map header corrupt");
+		return 0;
+	}
+	const uint32 tl = type_list_offset - map_offset;
+	if (tl > map_size - 2)
+		return -1;
+	const int num_types = int(be16(tl)) + 1;
+	if (uint64_t(tl) + 2 + uint64_t(num_types) * 8 > map_size)
+		return -1;
+	for (int i = 0; i < num_types; i++) {
+		const uint32 item = tl + 2 + 8 * i;
+		const uint32 type = be32(item);
+		const int num_refs = int(be16(item + 4)) + 1;
+		const uint32 ref_list_offset = type_list_offset + be16(item + 6);
+		if (ref_list_offset >= file_size) {
+			logTrace("file's resource type list corrupt");
+			return 0;
+		}
+		const uint32 rl = ref_list_offset - map_offset;
+		if (ref_list_offset < map_offset || uint64_t(rl) + uint64_t(num_refs) * 12 > map_size)
+			return -1;
+		map<int, uint32> &id_map = types[type];
+		for (int j = 0; j < num_refs; j++) {
+			const uint32 ref = rl + 12 * j;
+			const int id = int(be16(ref));
+			const uint32 rsrc_data_offset = data_offset + (be32(ref + 4) & 0x00ffffff);
+			if (rsrc_data_offset >= file_size) {
+				logTrace("file's resource reference list corrupt");
+				return 0;
+			}
+			id_map[id] = rsrc_data_offset;
+		}
+	}
+	return 1;
+}
+#endif
+
 /*
  *  Read and parse resource map from file
  */
@@ -229,11 +284,30 @@ bool res_file_t::read_map(void)
         logDump("resource header: data offset %d, map_offset %d, data_size %d, map_size %d", data_offset, map_offset, data_size, map_size);
 
 	// Verify integrity of resource header
+#ifdef A1_PLATFORM_3DS
+	// The sums in 64 bits: in 32 they wrap for a wad that is not a resource file (Shapes.shpA's bytes 12-15
+	// are 0xFFFFFFFF), the check passes and the map walk below reads garbage, 830 reads and 1 659 seeks
+	// per open on the SD card (docs/3ds/PERF.md "Boot time, UX1" A).
+	if (data_offset >= file_size || map_offset >= file_size ||
+	    uint64_t(data_offset) + data_size > file_size || uint64_t(map_offset) + map_size > file_size) {
+#else
 	if (data_offset >= file_size || map_offset >= file_size ||
 	    data_offset + data_size > file_size || map_offset + map_size > file_size) {
+#endif
 		logTrace("file's resource header corrupt");
 		return false;
 	}
+
+#ifdef A1_PLATFORM_3DS
+	// The map in one read, parsed from memory (docs/3ds/PERF.md "Boot time, UX1" D): the code below
+	// seeks and reads a few bytes per reference, each a separate SD card read.
+	{
+		const int parsed = read_map_block(f, map_offset, map_size, data_offset, file_size, types);
+		if (parsed >= 0)
+			return parsed == 1;
+		types.clear();   // anything outside the block: the code below, as upstream
+	}
+#endif
 
 	// Read map header
 	SDL_RWseek(f, map_offset + 24, SEEK_SET);
@@ -351,13 +425,23 @@ SDL_RWops *open_res_file(FileSpecifier &file)
 
     SDL_RWops* f = NULL;
 
+#ifdef A1_PLATFORM_3DS
+    // The plain name first: on the 3DS a scenario's resource files are MacBinary/AppleSingle files under
+    // their own names, and each sidecar name tried first is a failed open on the SD card (docs/3ds/PERF.md
+    // "Boot time, UX1" E). A plain file that is not a resource file still falls through to the others.
+    f = open_res_file_from_path(file.GetPath());
+    if (f != NULL)
+            return f;
+#endif
     // Open file, try <name>.rsrc first, then <name>.resources, then <name>/rsrc then <name>
     if (f == NULL)
             f = open_res_file_from_path(rsrc_file_name.c_str());
     if (f == NULL)
             f = open_res_file_from_path(resources_file_name.c_str());
+#ifndef A1_PLATFORM_3DS
     if (f == NULL)
 	   f = open_res_file_from_path(file.GetPath());
+#endif
     if (f == NULL)
 	   f = open_res_file_from_path(darwin_rsrc_file_name.c_str());
 

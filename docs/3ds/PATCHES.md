@@ -76,6 +76,9 @@ reserved there for the engine hooks of M6 and M8, and are now used).
 | 49 | `ports/3ds/source/video_3ds.cpp`, `a1_3ds_platform.cpp`, `profile_3ds.cpp`, `include/a1_3ds_profile.h`, `CMakeLists.txt`, `render_c3d/` (new port files, no upstream edit; `A1_RENDER_C3D=ON` builds only) | stage 10 P1: citro3d owns the top screen, GPU present | none (the CPU present stays as `debug-c3d` `present cpu` and in the default build) |
 | 56 | `Source_Files/Misc/preferences.cpp` | Brightness removed: no dialog entry, the level pinned to the default | **Brightness** (the console's backlight replaces it) |
 | 57 | `Source_Files/Misc/interface.cpp`, `RenderOther/images.cpp`, `shell.cpp` | UX1 U2: the bottom-screen main menu's hooks (repaint bracket, no top highlight or badge, the cleaned picture, the menu's choice event) | the main menu's buttons and the Aleph One badge on the top screen (M2, Infinity, M1; other scenarios unchanged) |
+| 58 | `Source_Files/Files/resource_manager.cpp` | UX1 U3 A, D, E: the resource header check in 64 bits; a resource map read in one block; the plain file name tried first | none |
+| 59 | `Source_Files/XML/Plugins.cpp`, `Files/FileHandler.cpp`, `FileHandler.h` | UX1 U3 B: the plugin scan does not search below a plugin's own folder and reads no modification times | a plugin nested inside another plugin's folder is not found |
+| 60 | `Source_Files/Sound/SoundFile.cpp` | UX1 U3 C: a sound definition's headers read on first use, not all at every open | none |
 
 The complete list of stubs and lost functionality, including items not tied
 to a source patch (libsndfile codecs, Lua/newlib behaviour), is the table in
@@ -1221,3 +1224,39 @@ asks the port first and does nothing for any other scenario (`a1_3ds::main_menu_
 **Non-3DS check** (2026-11-21, `ppcheck.sh "<the three files>" "<the three files>"`, both volumes): `interface.cpp`
 IDENTICAL, `shell.cpp` IDENTICAL, `images.cpp` **DIFFER: 6 lines, 0 with numbers normalised** (only `__LINE__` shifts;
 110 985 and 104 647 preprocessed lines, stderr 0); `-fsyntax-only` exit 0, 0 diagnostics in all six.
+
+## UX1 U3: boot time (58, 59, 60)
+
+Added 2026-11-22 on branch `3ds-ux1` (UX1, user decisions 2026-11-21; research `docs/3ds/research/UX1-R3-boot.md`; spec and
+measurements `PERF.md` "Boot time, UX1"). The console boot is bound by SD-card latency (a path operation ~8 ms, a 1 KB read
+~1.7 ms, a seek ~0.2 ms): each change removes file-system calls; none changes what is loaded.
+
+58. **`Files/resource_manager.cpp`.**
+    - *A,* `res_file_t::read_map()`: the header check `data_offset + data_size > file_size || map_offset + map_size > file_size`
+      is computed in 64 bits. In 32 bits it wraps for `Shapes.shpA` (a wad, not a resource file: its bytes 12-15, read as
+      `map_size`, are `0xFFFFFFFF`), the check passes, and the reference walk reads garbage (830 reads, 1 659 seeks) until
+      an offset leaves the file and the map is refused anyway. The Shapes file is opened as a resource file four times per
+      boot (twice per `open_shapes_file()`, which runs twice) and twice per return to the menu. Same result (`false`) for every
+      file that was refused before; real resource files never overflow.
+    - *D,* a new static `read_map_block()`: after the header check the whole map (`map_size` bytes, at most 1 MiB) is read
+      once and the type and reference lists are parsed from memory, with the same arithmetic and checks as the streaming
+      code; a list outside the block falls back to the streaming code (`types` cleared first). `Map.sceA`'s 210 references
+      were 2 reads and 4 seeks each.
+    - *E,* `open_res_file()`: the plain name is tried first and returned if it opens as a resource file; then `.rsrc` and
+      `.resources` as before, and `/..namedfork/rsrc` (the plain name is not tried twice). Different from upstream only when
+      both a sidecar and the plain file are valid resource files (then the plain one wins), which no 3DS layout has.
+59. **`XML/Plugins.cpp` `PluginLoader::ParseDirectory()`, `Files/FileHandler.cpp/.h` `ReadDirectory(vec, want_dates)`.**
+    `ParseDirectory` lists without modification times (`want_dates false`: no `last_write_time` stat per entry) and does not
+    recurse into the sub-folders of a folder that holds `Plugin.xml` (the plugin's own resources: 280 of the 381 stats of a
+    boot with the M2 card's plugins). `.zip` files in it are still searched. **Lost:** a plugin inside another plugin's folder.
+    `ReadDirectory`'s default (`want_dates true`) keeps every other caller as upstream.
+60. **`Sound/SoundFile.cpp`.** `M2SoundFile::Open()` no longer loads every definition's headers (2 sources x 487 sounds, a seek
+    and a 64-byte read each, about 1 s on the console, twice at boot and once per return to the menu);
+    `M2SoundFile::GetSoundDefinition()`, the only way to a definition, loads them when `sounds.size()` differs from
+    `permutations` (an empty definition counts as loaded; a failed load leaves none and is tried again). `SoundDefinition::Load`
+    resizes, so a second load is harmless. Every caller is on the main thread (the audio threads get finished `SoundData`).
+
+**Non-3DS check** (2026-11-22, `ppcheck.sh "resource_manager.cpp FileHandler.cpp FileHandler.h SoundFile.cpp Plugins.cpp"
+"resource_manager.cpp FileHandler.cpp SoundFile.cpp Plugins.cpp"`, both volumes): `FileHandler.cpp` and `SoundFile.cpp`
+IDENTICAL; `resource_manager.cpp` **DIFFER: 30 lines, 0 with numbers normalised**; `Plugins.cpp` **DIFFER: 2 lines, 0 with
+numbers normalised** (only `__LINE__` shifts); `-fsyntax-only` exit 0, 0 diagnostics in all eight.
