@@ -247,6 +247,7 @@ then tag. `docs/3ds/KICKOFF_PROMPT.md` is the original prompt.
 | `ENVIRONMENT.md` | toolchain versions, install steps, setup problems |
 | `CITRO3D_DESIGN.md`, `KICKOFF_PROMPT.md` | stage 10 |
 | `KICKOFF_UX1.md`, `MENU.md`, `KICKOFF_CONSOLE_UX1.md` | UX1 (sky, bottom-screen menu, boot time); the pending console checks, order and binaries |
+| `BUNDLE_DATA.md` | future milestone (after Marathon 1): Marathon 2 data bundled in romfs, SD card still wins |
 | `devkitpro-3dsx-ld-report.md` | draft bug report for the exidx bug (not filed: outward-facing) |
 
 Reading order for a new task: this file, the stage doc for the area, `PATCHES.md` for what is already changed there,
