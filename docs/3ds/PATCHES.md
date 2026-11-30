@@ -1265,3 +1265,37 @@ measurements `PERF.md` "Boot time, UX1"). The console boot is bound by SD-card l
 "resource_manager.cpp FileHandler.cpp SoundFile.cpp Plugins.cpp"`, both volumes): `FileHandler.cpp` and `SoundFile.cpp`
 IDENTICAL; `resource_manager.cpp` **DIFFER: 30 lines, 0 with numbers normalised**; `Plugins.cpp` **DIFFER: 2 lines, 0 with
 numbers normalised** (only `__LINE__` shifts); `-fsyntax-only` exit 0, 0 diagnostics in all eight.
+
+## Marathon 1: the native HUD (61-65)
+
+Added 2026-11-30 on branch `3ds-m1` (design and gates: `docs/3ds/M1_HUD.md`; user decision 2026-11-30: a C++ HUD instead of
+the scenario's Lua "Default HUD", which costs ~220 ms per frame on the 3DS, `PERF.md` "Marathon 1: the Lua HUD's cost").
+The drawing is port code, `ports/3ds/source/hud_m1_3ds.cpp` (header `ports/3ds/include/a1_3ds_m1_hud.h`); each hook only
+calls it, and only when `shapes_file_is_m1()`: Marathon 2 and Infinity take upstream's paths.
+
+61. **`RenderOther/HUDRenderer.h`, `HUDRenderer.cpp`.** The header includes `a1_3ds_m1_hud.h` and declares
+    `friend struct a1_3ds::M1Hud` in `HUD_Class` (it uses the protected drawing helpers and the inventory, weapon and ammo
+    updates). `HUD_Class::update_everything`: for M1 shapes, where upstream draws nothing, `a1_3ds::m1_hud_update(*this,
+    time_elapsed)` (sets `ForceUpdate` when it drew).
+62. **`RenderOther/game_window.cpp` `draw_panels()`.** For M1 (and no Lua texture palette): `a1_3ds::m1_draw_panel()` blits
+    PICT 128, M1's full 640x480 panel, over `HUD_Buffer`, then the same `update_everything(NONE)` / `RequestDrawingHUD()`
+    tail as upstream, and returns. M2's PICT 1700 path is untouched.
+63. **`Lua/lua_hud_script.cpp` `LoadHUDLua()`.** The plugin `find_hud_lua()` returns is dropped when
+    `a1_3ds::m1_is_stock_hud_lua(name, hud_lua)`: M1 shapes, plugin "Default HUD", script `Default_HUD_M1.lua`. The
+    plugin's MML (`FOV.mml`) still loads (`load_mmls`, separate). Any other Lua HUD, or this one with M2 shapes, runs as
+    upstream. With no Lua HUD running, `LuaHUDRunning()` is false and the C++ HUD path (61, 62) runs.
+64. **`RenderOther/screen.cpp` `bottom_mode()`** (patch 37's function, inside its fence). M1 shapes with no Lua HUD
+    running: `BottomHudMap` even when the Bottom Screen preference is Classic. M1's native HUD exists only as the
+    bottom-screen strip (`bottom_3ds.cpp` `draw_m1_strip()`, layout `a1_3ds_m1_hud_layout.h`); a faithful Classic frame
+    may come later (user decision 2026-11-30). Non-3DS check (2026-11-30, `ppcheck.sh screen.cpp screen.cpp`):
+    **DIFFER: 14 / 12 lines, 0 with numbers normalised** (only `__LINE__` shifts), `-fsyntax-only` 0 diagnostics.
+65. **`RenderOther/motion_sensor.cpp` `reset_motion_sensor()`.** For M1, `a1_3ds::m1_motion_sensor_shapes()` replaces
+    the sensor's shape descriptors (mount, virgin mount, alien, friend, enemy) with M1's (21, 22, 23, 29, 46):
+    `initialize_motion_sensor` runs at boot (`initialize_marathon`), before the shapes file is open, with M2's. It checks
+    first that M1's mounts are 123x123 (the software sensor writes blips into the mount bitmap and its size `assert`s are
+    compiled out under `NDEBUG`); if not, it leaves the descriptors alone and the M1 HUD draws no sensor.
+
+**Non-3DS check** (2026-11-30, `ppcheck.sh "HUDRenderer.h HUDRenderer.cpp game_window.cpp lua_hud_script.cpp
+motion_sensor.cpp" "HUDRenderer.cpp game_window.cpp lua_hud_script.cpp motion_sensor.cpp HUDRenderer_SW.cpp"`, both
+volumes): `HUDRenderer.cpp`, `game_window.cpp`, `motion_sensor.cpp`, `HUDRenderer_SW.cpp` IDENTICAL; `lua_hud_script.cpp`
+**DIFFER: 12 lines, 0 with numbers normalised** (only `__LINE__` shifts); `-fsyntax-only` exit 0, 0 diagnostics in all ten.

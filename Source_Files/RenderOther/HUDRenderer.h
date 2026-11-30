@@ -39,6 +39,11 @@
 #include "network_games.h"
 #include "screen_drawing.h"
 
+#ifdef A1_PLATFORM_3DS
+// PATCHES.md 61: the native Marathon 1 HUD (docs/3ds/M1_HUD.md), port code
+#include "a1_3ds_m1_hud.h"
+#endif
+
 /* --------- constants */
 
 #define TEXT_INSET 2
@@ -240,6 +245,11 @@ protected:
 
 protected:
 	bool ForceUpdate;
+
+#ifdef A1_PLATFORM_3DS
+	// PATCHES.md 61: draws M1's HUD with the helpers above (ports/3ds/source/hud_m1_3ds.cpp)
+	friend struct a1_3ds::M1Hud;
+#endif
 };
 
 #endif

@@ -491,6 +491,21 @@ void draw_panels(void)
 
 	ensure_HUD_buffer();
 
+#ifdef A1_PLATFORM_3DS
+	extern bool shapes_file_is_m1();
+	// PATCHES.md 62 (docs/3ds/M1_HUD.md): Marathon 1's panel is a full 640x480 picture (PICT 128,
+	// not M2's 640x160 at y 320); its HUD is drawn at M1's own coordinates over all of it.
+	if (shapes_file_is_m1() && !LuaTexturePaletteSize())
+	{
+		a1_3ds::m1_draw_panel();
+		_set_port_to_HUD();
+		HUD_SW.update_everything(NONE);
+		_restore_port();
+		RequestDrawingHUD();
+		return;
+	}
+#endif
+
 	// Draw static HUD picture
 	static std::shared_ptr<SDL_Surface> static_hud_pict = std::shared_ptr<SDL_Surface>(nullptr, SDL_FreeSurface);
 	static bool hud_pict_not_found = false;

@@ -58,6 +58,7 @@ double elapsed_ms();
 void save_screens(const std::string& tag);
 // source/bottom_3ds.cpp
 void bottom_force_redraw();
+void save_surfaces(const std::string& tag);
 // source/menu_3ds.cpp (docs/3ds/MENU.md)
 bool menu_frame_active();
 void menu_bottom_lost();
@@ -872,6 +873,7 @@ void script_log(const std::string& what)
 //                              main thread blocks, as on a console
 //   swkbd TEXT | swkbd-cancel  the next keyboard returns TEXT / is cancelled
 //   screens TAG                save both screens as screen-TAG-{top,bottom}.bmp
+//   surfaces TAG               save the engine's 640x480 HUD_Buffer and main surface as surface-TAG-{hud,main}.bmp
 //   log TEXT                   write TEXT to the log
 //   quit                       as if HOME > Close was chosen (exit_requested() true)
 //   home-close                 the console's HOME > Close: ONSUSPEND, then SDL_QUIT with no
@@ -979,6 +981,12 @@ bool run_script_line(const std::string& raw)
 		std::string tag = "script";
 		in >> tag;
 		save_screens(tag);
+	}
+	else if (cmd == "surfaces")
+	{
+		std::string tag = "script";
+		in >> tag;
+		save_surfaces(tag);
 	}
 	else if (cmd == "log")
 		;   // already logged above

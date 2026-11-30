@@ -2732,3 +2732,49 @@ Not separated in Azahar: E's share (its failed opens are spread over several ste
 is judged too; the console run decides whether E alone clears the 0.3 s bar, `NEXT-SPRINT.md` "U3 console check").
 After critic round 1, B's root rule (a `Plugin.xml` directly in `Plugins/` hides nothing): the Plugins list is still
 pixel-identical to the reference's.
+
+## Marathon 1: the Lua HUD's cost (spike, Azahar — non-authoritative, 2026-11-30)
+
+Upstream has no C++ HUD for Marathon 1 (`HUD_Class::update_everything` skips everything for M1 shapes, commit
+`4447afdb6`, 2015). M1's only HUD is the scenario's Lua plugin "Default HUD" (`Default_HUD_M1.lua`), and a Lua HUD
+forces Classic and software rendering (`PATCHES.md` 37). A throwaway profile build (branch `m1-luahud-spike`, deleted
+after the runs) added a `hud` scope around `Lua_DrawHUD` and per-primitive zones in `HUDRenderer_Lua.cpp`.
+GPU profile build, Framerate Target 60, `RUNS=1`, **`AUDIO=1`** (see the music note below). Raw files:
+`build/perf/spike-*.txt`.
+
+| Configuration | L0 fps | L6 fps | L20 fps | Notes |
+| --- | --- | --- | --- | --- |
+| M2, C++ HUD, HUD + Map | 59.71 | 59.66 | 59.61 | `hud` 0.07 ms, `bottom` 2.42-2.72 ms |
+| M2, C++ HUD, Classic | 44.67 | 52.36 | 52.93 | `hud` 0.51-0.61 ms (software view) |
+| M1, Lua HUD off (no HUD) | 59.81 | 59.76 | 59.86 | GPU direct, `bottom` 1.84-1.99 ms |
+| M1, Lua HUD (as shipped) | 4.10 | 4.34 | 4.11 | frame 230-244 ms |
+
+The M1 Lua HUD frame, per zone (ms per frame, L0 / L6 / L20):
+
+| Zone | L0 | L6 | L20 | What |
+| --- | --- | --- | --- | --- |
+| `lua_image` | 157.41 | 157.41 | 157.41 | `Image_Blitter` alpha blits, mostly the PICT 128 panel in four crops |
+| `lua_rect` | 30.37 | 30.37 | 30.38 | `fill_rect` / `frame_rect`: fill `m_surface`, then alpha-blit it |
+| `lua_shape` | 29.25 | 17.86 | 29.25 | `Shape_Blitter` (the scaled copy is cached; the cost is the blit) |
+| `lua_text` | 4.74 | 0.95 | 4.74 | a new surface per string, then three blits |
+| `lua_clear` | 2.06 | 2.06 | 2.06 | the 640x480 `m_surface` cleared every frame |
+| `hud` (the script and glue) | 3.24 | 3.60 | 3.22 | the Lua 5.2 interpreter |
+
+Reading it: Marathon 1 itself runs like M2. The HUD's software drawing path costs ~220 ms per frame, because desktop
+builds draw Lua HUDs with OpenGL, which the 3DS doesn't have. The script alone (~3.2 ms, about 50 times M2's C++ HUD)
+would fit in a frame. In Azahar the audio thread runs on the main core (`audio` ~99 ms per frame here, ~0.4 s per
+second), which may inflate every zone by up to ~40 %; on the console it runs on core 1. **Decision (user,
+2026-11-30): a native C++ M1 HUD** (`M1_HUD.md`).
+
+**Music, no sound device:** without `dspfirm.cdc` (`--no-dspfirm`, the bench's default), `Music::Idle()` reopens the
+level track every frame, because `OpenALManager::PlayMusic` returns nothing while audio is inactive (323 opens of
+`07.ogg` in ~322 frames). That drops M1 to 2.4-2.9 fps even without a HUD. The same M2 runs opened their track only once (why M2
+escapes is not yet understood). Until it is fixed, benchmark M1 with `AUDIO=1`.
+
+## Marathon 1: the native HUD (Azahar — non-authoritative, 2026-11-30)
+
+The C++ M1 HUD (`docs/3ds/M1_HUD.md`, `PATCHES.md` 61-65) replaces the stock Lua "Default HUD" (section above). M1 HUD + Map
+@60, sound on, `build-3ds-c3d-prof`, 1 run per level (`build/perf/m1hud-p2-hudmap.txt`): **59.81 / 59.86 / 59.76 fps** on
+L0 / L6 / L20, busy 14.84 / 14.14 / 14.90 ms, `hud` 0.07 ms, `bottom` 2.27-2.40 ms: the same as M1 with no HUD at all
+(`spike-m1-nohud-audio.txt`, 59.76-59.86 fps). The Lua HUD's ~220 ms per frame is gone. A Classic preference gives the same
+(patch 64). M2 HUD + Map @60 unchanged (`m1hud-p1-m2-hudmap.txt` against `spike-m2-hudmap.txt`, busy within 1.1 %).

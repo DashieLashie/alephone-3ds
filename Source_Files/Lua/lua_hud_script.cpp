@@ -43,6 +43,9 @@ extern "C"
 
 #include "lua_hud_script.h"
 #include "lua_hud_objects.h"
+#ifdef A1_PLATFORM_3DS
+#include "a1_3ds_m1_hud.h"   // PATCHES.md 63
+#endif
 
 #include <boost/iostreams/device/array.hpp>
 #include <boost/iostreams/stream_buffer.hpp>
@@ -339,6 +342,12 @@ void LoadHUDLua()
 	std::string directory;
 
 	const Plugin* hud_lua_plugin = Plugins::instance()->find_hud_lua();
+#ifdef A1_PLATFORM_3DS
+	// PATCHES.md 63 (docs/3ds/M1_HUD.md): the port draws Marathon 1's HUD natively; the stock
+	// "Default HUD" Lua is not run (its MML still loads). Any other Lua HUD runs as upstream.
+	if (hud_lua_plugin && a1_3ds::m1_is_stock_hud_lua(hud_lua_plugin->name.c_str(), hud_lua_plugin->hud_lua.c_str()))
+		hud_lua_plugin = nullptr;
+#endif
 	if (hud_lua_plugin)
 	{
 		file = hud_lua_plugin->hud_lua;
