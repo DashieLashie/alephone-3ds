@@ -2143,6 +2143,12 @@ lines beside the M9 rows.
 **Record** in `PERF.md` "Stage 10 M9 fix — console": step 1's reading (it decides the sky fix: ask the user before building it), step
 2's look, step 3's figures, F/G/H/J as M9's runbook says; tag `port-stage10-M9b` only when both defects are fixed and the console agrees.
 
+## Pending console checks: start from `KICKOFF_CONSOLE_UX1.md`
+
+As of 2026-11-30 the open console checks are U1, U2, U3 (below), the rest of "M9 fix console check", "M8 console check" and
+"M6b console check". `docs/3ds/KICKOFF_CONSOLE_UX1.md` gives the order (two sessions), the binaries to use (rebuilt from
+`3ds-ux1`), the corrections to these runbooks' build lines, and where each result is recorded.
+
 ## U1 console check (the deeper sky in stereo 3D; ~30 min, 9 launches plus the bench; when the user is at the console)
 
 **Not run yet** (written 2026-11-21 with the U1 build, branch `3ds-ux1`; spec `CITRO3D_DESIGN.md` section 7 "U1 - deeper sky", results
@@ -2192,7 +2198,7 @@ the first hardware run of `w0' = 0` in the uniform (**UNVERIFIED on hardware**: 
 
 **Not run yet** (written 2026-11-21 with the U2 build, branch `3ds-ux1`; spec and Azahar results `docs/3ds/MENU.md`, engine hooks
 `PATCHES.md` 57). Question: does the split menu work and look right on the hardware, and what does the top picture's fill cost at
-boot? Build: `build-3ds-u2/alephone.3dsx` (software) for launches 1-3, `build-3ds-c3d/alephone.3dsx` for launch 4. Driving as in
+boot? Build: `build-3ds-u3/alephone.3dsx` (software, U2 + U3; **not** `build-3ds-u2`, which predates U2's critic fix) for launches 1-3, `build-3ds-c3d/alephone.3dsx` for launch 4. Driving as in
 "How to drive the console" (netloader, `3dslink -a IP` under `script -q`); no `debug-*` file on the card except where said.
 
 1. **Marathon 2, by hand** (~8 min). At the menu: the top screen shows the logo, the emblem and the nebula with the buttons filled in;

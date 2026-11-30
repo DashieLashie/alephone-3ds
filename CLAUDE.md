@@ -10,6 +10,9 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
 - **2026-11-17: `stage10-c3d` merged into `3ds-port`** (`19cf68747`) for the first release; the Renderer preference now
   defaults to GPU (`24e827ede`); M7 dropped (cheaper AA ideas in `NEXT-SPRINT.md`). Releases: `docs/3ds/RELEASE.md`,
   `scripts/3ds/make-release.sh VERSION` (3dsx zip + CIA). The stage 10 notes below are kept as history.
+- **UX1 on branch `3ds-ux1` (2026-11-22, not merged, not pushed):** U1 deeper sky (`stereo_sky` 130), U2 bottom-screen main
+  menu (`MENU.md`, `PATCHES.md` 57), U3 boot time (`PATCHES.md` 58-60); all Azahar-gated and critic-approved. **The console checks
+  (U1-U3 plus the open M9 fix / M8 / M6b ones) are pending: start from `docs/3ds/KICKOFF_CONSOLE_UX1.md`.**
 - Upstream base: tag `release-20260930` (`fc4c274`, v1.11.1). Port branch: **`3ds-port`** (checked out in the main
   checkout, `/Users/dashielashie/Desktop/Aleph_3ds`). There is no local `main`.
 - Stages 0-7 are done and passed on a real **New 3DS** (Marathon 2 plays to the end of level 1+, controls, audio,
@@ -243,6 +246,7 @@ then tag. `docs/3ds/KICKOFF_PROMPT.md` is the original prompt.
 | `STAGE2.md`, `AUDIT.md` | Linux build with the 3DS feature set (`A1_NO_NETWORK`, `A1_FS_STD`, `AudioBackend`); the source audit |
 | `ENVIRONMENT.md` | toolchain versions, install steps, setup problems |
 | `CITRO3D_DESIGN.md`, `KICKOFF_PROMPT.md` | stage 10 |
+| `KICKOFF_UX1.md`, `MENU.md`, `KICKOFF_CONSOLE_UX1.md` | UX1 (sky, bottom-screen menu, boot time); the pending console checks, order and binaries |
 | `devkitpro-3dsx-ld-report.md` | draft bug report for the exidx bug (not filed: outward-facing) |
 
 Reading order for a new task: this file, the stage doc for the area, `PATCHES.md` for what is already changed there,
