@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Marathon 1 native HUD, phase 3 (docs/3ds/M1_HUD.md): steps the player through HUD states, one per SELECT press
+     (the map key is swallowed), so an input script can capture each state. Installed by run-azahar.sh --m1-hud-test. -->
+<plugin name="M1 HUD Test" version="1.0" description="3DS test: M1 HUD states, one per SELECT" solo_lua="m1hudtest.lua">
+  <scenario name="Marathon"/>
+</plugin>

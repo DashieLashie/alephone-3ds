@@ -1,7 +1,8 @@
 # A native HUD for Marathon 1 (branch `3ds-m1`)
 
 Status: **gate 0 passed** (2026-11-30, the user chose the "plaque" layout); **gate 1 passed** (2026-11-30, the user kept
-the 1 px weapon-name offset); **gate 2 passed in Azahar** (2026-11-30, below); phase 3 (gameplay coverage) next. Gates: 0 (layout mockup)
+the 1 px weapon-name offset); **gate 2 passed in Azahar** (2026-11-30, below); phases 0-2 committed (`f6a4a2fb3`); **phase 3 run** (2026-11-30, Azahar,
+below; waiting for the user's review, gate 3). Gates: 0 (layout mockup)
 → 1 (the panel in `HUD_Buffer`) → 2 (the strip, perf) → 3 (gameplay coverage).
 
 ## Why
@@ -126,7 +127,7 @@ Everything new is behind `shapes_file_is_m1()`: M2 and Infinity take the same co
 | 0 (done) | this doc; spike numbers in `PERF.md`; a capture tool (`HUD_Buffer` and the 640x480 main surface as BMPs, port code, `debug-screens`); the Lua HUD reference capture at M1 L0 (Classic, software); `scripts/3ds/tests/m1-hud-mockup.py` composes the strip from the reference | **0: the user approves the strip** |
 | 1 (implemented) | patches 61-63, 65, `hud_m1_3ds.cpp`: the full M1 panel in `HUD_Buffer` | **1: per-element diff of a `HUD_Buffer` dump against the Lua reference** (blinker phase and blips excluded; differences recorded), and the user's look |
 | 2 (done, Azahar) | the strip in `bottom_3ds.cpp`, patch 64 | **2:** the bottom capture matches the mockup; M1 HUD + Map @60 on L0/L6/L20 ≥ 55 fps in Azahar (`AUDIO=1`), `hud` ≤ 0.5 ms, `bottom` like M2's; M2 bench unchanged; 0 warnings; ppcheck; OFF build `nm` 0 |
-| 3 | test plugin "M1 HUD Test" (every weapon, 1x/2x/3x shield, oxygen drain) + input scripts (weapons, firing, inventory, terminal, save/load, level change) | **3:** captures of every state reviewed |
+| 3 (done, Azahar; gate 3 approved 2026-12-02) | test plugin "M1 HUD Test" (every weapon, 1x/2x/3x shield, oxygen drain) + input scripts (weapons, firing, inventory, terminal, save/load, level change) | **3:** captures of every state reviewed |
 | 4 | `PATCHES.md`, `PERF.md`, a console runbook in `NEXT-SPRINT.md` | commits on `3ds-m1` when the user asks |
 
 ## Phase 1 results (2026-11-30, Azahar — non-authoritative)
@@ -186,8 +187,37 @@ Code: `bottom_3ds.cpp` `draw_m1_strip()` (the four groups of `kM1HudGroups`, eac
 - M2 unchanged (phase 1 bench above; the phase 2 code is behind `shapes_file_is_m1()`). Builds: 0 warnings; ppcheck
   `screen.cpp` 0 normalised lines; OFF `nm` 0.
 
-## Open risks (UNVERIFIED)
+## Phase 3 results (2026-11-30, Azahar — non-authoritative)
 
-- M1 terminals use rect 20 (448x272): check their layout on the 400x240 native screen.
+Tools: the solo-Lua plugin `scripts/3ds/tests/plugins/M1 HUD Test` (installed by `run-azahar.sh --m1-hud-test`) runs one
+step per SELECT press (it reads and clears `toggle_map`, so the map stays shut; a 20-tick debounce) and keeps the player
+invincible, since the level's monsters otherwise drain the shield the steps set (run 1 died at step 13). The input script
+`34-m1-hud-states.txt` presses SELECT, waits 2.5 s (oxygen redraws at most every 2 s) and saves `HUD_Buffer`, the main
+surface and both screens as `sNN-*`. The last step teleports to level 1, where the plugin kills the player 5 s in, on a
+timer.
+
+Run `states-5` (the fifth; contact sheet `build/m1hud/states-5/strips.png`, every capture beside it), all as expected.
+**Gate 3 approved by the user on 2026-12-02** ("strips.png looks good").
+
+| Captures | State | Seen |
+| --- | --- | --- |
+| s00 | level 0 start | as gate 1 |
+| s01-s05 | shield 75, 150, 225, 450, 5 | half red; full red; yellow (2x) over red, half; full purple (3x); a sliver (the short-fill branch) |
+| s06-s07 | oxygen 5 400, 300 | half blue; nearly empty |
+| s08-s09 | two magnums, then three rounds fired | both pistols usable; one magazine's row partial; the inventory turns to AMMUNITION by itself |
+| s10-s14 | fusion pistol, assault rifle, SPNKR, TOZT, alien weapon | each panel, its name, its ammo display (energy bars for fusion and TOZT, bullet and grenade grids, two missiles); M1's own names ("1 COPY OF WINDOWS NT") |
+| s15 | powerups | the inventory turns to ITEMS |
+| s09-s19 | motion sensor | red alien and green friend blips from the level's monsters, clipped to the circle, fading trails |
+| s17, s17b | terminal open, then left | the HUD stays up; the terminal draws on the native 400x240 at font 10/12, readable |
+| s19 | level 1 | the HUD carries over; the player dying: both bars empty, respawn indicator off (red) |
+| s20, s20b | dead | respawn indicator **on** (green); the inventory emptied (M1 drops items) |
+
+Found on the way (test tooling, not the HUD): a SELECT pressed during the terminal's "Disconnecting..." screen is lost
+(the script waits 4 s after leaving it); M2's monster mnemonics ("bob", "fighter") are invalid with M1's physics, so the
+plugin spawns nothing and the sensor is checked with the level's own monsters. Not covered: save and load (needs the
+dialogs). **UNVERIFIED:** that a loaded game enters the map, and redraws the HUD, the way the level change in s19 does;
+check it in the console run.
+
+## Open risks (UNVERIFIED)
 - The Lua reference is drawn with alpha blits; small pixel differences from the C++ path are expected.
 - Out of scope: the no-sound music reload (`PERF.md`), a faithful Classic, other Lua HUD plugins, Infinity.

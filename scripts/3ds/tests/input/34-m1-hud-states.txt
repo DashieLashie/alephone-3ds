@@ -1,0 +1,117 @@
+# Marathon 1 native HUD, phase 3 (docs/3ds/M1_HUD.md): every HUD state of the M1 HUD Test plugin, captured.
+# Run with M1 in scenario.txt and --m1-hud-test, from a new game (level 0, no --perf):
+#   SCENARIO_SRC=data/Scenarios/Marathon SCENARIO_NAME=Marathon AUDIO=1 \
+#     scripts/3ds/run-azahar.sh --m1-hud-test --script scripts/3ds/tests/input/34-m1-hud-states.txt --timeout 300 X.3dsx
+# Each SELECT runs the plugin's next step (the map key is swallowed); 2.5 s later (the oxygen bar redraws at most
+# every 2 s) the surfaces (HUD_Buffer, the main surface) and both screens are saved as sNN-*.
+wait 1000
+tap A                  # BEGIN NEW GAME
+wait 3000
+tap A                  # past the chapter screen, if the level has one
+wait 3000
+tap A
+wait 6000
+surfaces s00
+screens s00
+tap SELECT             # 1 energy 75
+wait 2500
+surfaces s01
+screens s01
+tap SELECT             # 2 energy 1x full
+wait 2500
+surfaces s02
+screens s02
+tap SELECT             # 3 energy 2x half
+wait 2500
+surfaces s03
+screens s03
+tap SELECT             # 4 energy 3x full
+wait 2500
+surfaces s04
+screens s04
+tap SELECT             # 5 energy low 5 (the short-fill bar: half cap, half bar)
+wait 2500
+surfaces s05
+screens s05
+tap SELECT             # 6 oxygen half
+wait 2500
+surfaces s06
+screens s06
+tap SELECT             # 7 oxygen low
+wait 2500
+surfaces s07
+screens s07
+tap SELECT             # 8 two magnums
+wait 2500
+surfaces s08
+screens s08
+tap ZR 150             # fire three rounds: a partial row
+wait 700
+tap ZR 150
+wait 700
+tap ZR 150
+wait 1500
+tap SELECT             # 9 magnum fired (no setup)
+wait 2500
+surfaces s09
+screens s09
+tap SELECT             # 10 fusion pistol
+wait 2500
+surfaces s10
+screens s10
+tap SELECT             # 11 assault rifle
+wait 2500
+surfaces s11
+screens s11
+tap SELECT             # 12 missile launcher
+wait 2500
+surfaces s12
+screens s12
+tap SELECT             # 13 flamethrower
+wait 2500
+surfaces s13
+screens s13
+tap SELECT             # 14 alien weapon
+wait 2500
+surfaces s14
+screens s14
+tap SELECT             # 15 powerups (the inventory changes section)
+wait 2500
+surfaces s15
+screens s15
+tap SELECT             # 16 sensor blips (the level's own monsters)
+wait 1500
+surfaces s16
+screens s16
+wait 1000
+surfaces s16b
+screens s16b
+tap SELECT             # 17 terminal
+wait 2500
+surfaces s17
+screens s17
+tap A                  # through the terminal's pages and out (A is unbound in game: extra taps are harmless)
+wait 800
+tap A
+wait 800
+tap A
+wait 800
+tap A
+wait 800
+tap A
+wait 4000              # the terminal's "Disconnecting..." screen: a SELECT pressed during it is lost
+surfaces s17b
+screens s17b
+tap SELECT             # 18 level change (to level 1; the plugin kills the player 5 s after it starts)
+wait 6000
+tap A                  # past the chapter screen, if any
+wait 2500
+surfaces s19
+screens s19
+wait 6000
+surfaces s20
+screens s20
+wait 3000
+surfaces s20b
+screens s20b
+quit
