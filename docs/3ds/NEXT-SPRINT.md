@@ -781,6 +781,9 @@ Logs and captures were in the session scratchpad, not kept.
   decoding costs on the console (M2 plays music only in menus); (4) a console session. The old formats (`.appl`
   resources, `.scen`, `.shps`, `.sndz`) loaded without a message.
 
+**Update 2026-12-02:** items (1) and (2) are done on branch `3ds-m1`: a native C++ M1 HUD replaces the stock Lua one and
+draws in HUD + Map (`M1_HUD.md`). Items (3) and (4) are the "M1 HUD console check" at the end of this file.
+
 ## Stage 2 runbook (with the user and the console)
 1. **Questions first** (no console needed): the two map-zoom choices (A.3). Items 8
    and 13 are decided (rate to 32728; the report deferred). Items 9-11 stay deferred
@@ -2149,6 +2152,8 @@ As of 2026-11-30 the open console checks are U1, U2, U3 (below), the rest of "M9
 "M6b console check". `docs/3ds/KICKOFF_CONSOLE_UX1.md` gives the order (two sessions), the binaries to use (rebuilt from
 `3ds-ux1`), the corrections to these runbooks' build lines, and where each result is recorded.
 
+Since 2026-12-02 also the "M1 HUD console check" (end of this file, branch `3ds-m1`, its own binaries; not in the kickoff's table).
+
 ## U1 console check (the deeper sky in stereo 3D; ~30 min, 9 launches plus the bench; when the user is at the console)
 
 **Not run yet** (written 2026-11-21 with the U1 build, branch `3ds-ux1`; spec `CITRO3D_DESIGN.md` section 7 "U1 - deeper sky", results
@@ -2241,3 +2246,64 @@ measured to `initialize_application() done`).
 3. Quit a game to the menu once on each build: "finish_game" + the environment reload (model: 3.2 s -> ~0.6 s).
 4. Check: the Plugins list, a level with sound, the menu.
 5. Also read `menu: top picture cleaned (..., N ms)` (U2's fill on the boot path; the SD cache is the open point if > 0.3 s).
+
+## M1 HUD console check (Marathon 1's native HUD; ~40 min, 6 launches; when the user is at the console)
+
+**Not run yet** (written 2026-12-02, branch `3ds-m1`; design and Azahar results `M1_HUD.md`, engine hooks `PATCHES.md` 61-65,
+speed `PERF.md` "Marathon 1: the native HUD"). Questions: is the halved strip readable on the real bottom LCD; does M1 HUD + Map
+hold >= 55 fps @60 on the console; does the sensor show blips; **does a loaded game come back with the HUD drawn** (the one state
+phase 3 could not reach: `M1_HUD.md` "Phase 3 results", UNVERIFIED); does M1's level music play, and at what cost (the survey's
+open item 3, "Other scenarios" above). Independent of the UX1 checks: it can be its own session, or follow session B of
+`KICKOFF_CONSOLE_UX1.md` (`3ds-m1` contains all of `3ds-ux1`).
+
+Builds (from `3ds-m1`; the code is that of `f6a4a2fb3`, later commits are tests and docs): `build-3ds-c3d/alephone.3dsx` (C3D,
+release, rebuilt 2026-12-02; 0 warnings) for launches 1-3, `build-3ds-c3d-prof/alephone.3dsx` (C3D + profile) for the bench.
+Before the session `git diff --stat 667de7c07 HEAD -- Source_Files ports` prints nothing, or rebuild both and note the commit.
+Driving as in "How to drive the console". `H=/Users/dashielashie/Desktop/Aleph_3ds/build-3ds/hw`; keep logs in `$H/m1-console/`.
+
+**Card setup** (ftpd, before launch 1):
+1. Save the card's state to `$H/m1-console/card-before/`: `scenario.txt`, `Marathon Preferences` (if present), a listing of
+   `/3ds/alephone/`. Any `debug-*` file: copy it aside, delete it, tell the user.
+2. M1's data in `/3ds/alephone/Marathon/`. If missing, ask before uploading:
+   `scripts/3ds/sd-ftp.sh IP putdir data/Scenarios/Marathon /3ds/alephone/Marathon` (33 MB, several minutes). Leave its
+   `Plugins/Default HUD` in place: the native HUD replaces only its Lua (patch 63); its `FOV.mml` must still load.
+3. `scenario.txt` whose first non-comment line is `Marathon`.
+
+**1. The look, by hand** (build `build-3ds-c3d`, ~12 min). Default preferences (a new `Marathon Preferences` means HUD + Map
+and the GPU renderer). BEGIN NEW GAME. **The user judges** the strip at the top of the bottom screen against
+`build/m1hud/states-5/strips.png` (Azahar): the sensor and its bezel, the oxygen (blue) and shield (red) bars, the plaque,
+the inventory text and the weapon name at half size (readable?), the map below. Then: walk to the first monsters (red blips
+on the sensor, clipped to the circle, fading trails); fire, pick up ammo (the ammo rows and the inventory update); take
+damage (the shield bar drops); read a terminal (the HUD stays up, the terminal text is readable on the top screen); press
+SELECT (the map toggles). **Pass:** as in Azahar. From `log.txt`: no `[3ds] M1 HUD:` line (printed only when PICT 128 is
+missing or the sensor mounts are not 123x123).
+
+**2. Save and load** (same launch, ~5 min). Save at a pattern buffer (M1 saves only there; walk on from step 1 until one).
+Quit to the menu, CONTINUE SAVED GAME, load it. **Pass:** the first frame after the load shows the whole HUD (bars at the
+saved values, sensor, inventory, weapon), not an empty or M2-laid-out strip; firing and the sensor still update.
+This settles the UNVERIFIED point; record it in `M1_HUD.md`.
+
+**3. The Classic preference** (one launch, ~3 min). Preferences > Graphics > Bottom Screen = "Classic (HUD on Top)", ACCEPT,
+BEGIN NEW GAME. **Pass:** HUD + Map anyway (patch 64: M1 without a running Lua HUD), the same strip as step 1. Put the
+preference back to HUD + Map.
+
+**4. Optional: every HUD state** (one launch, ~8 min). ftpd: `scripts/3ds/sd-ftp.sh IP putdir "scripts/3ds/tests/plugins/M1 HUD
+Test" "/3ds/alephone/Marathon/Plugins/M1 HUD Test"`. BEGIN NEW GAME, then press SELECT 18 times, about 3 s apart, comparing each
+state with `strips.png` (the steps are listed at the head of its `m1hudtest.lua`; the player is invincible until the last
+step). After the terminal step (17), press A until the terminal closes and **wait 4 s** (a SELECT during "Disconnecting..." is
+lost). Step 18 goes to level 1, where the player dies 5 s in: the respawn indicator turns from red to green. Then delete the
+plugin folder (ftpd `rm` each file, or leave it to the end).
+
+**5. The bench @60** (build `build-3ds-c3d-prof`, 3 launches, ~10 min). Preferences: Framerate Target 60, HUD + Map (set once
+in launch 1 or here). `$H/sprint8/debug-perf-L0` / `-L6` / `-L20` as `/3ds/alephone/debug-perf` in turn; sound on (the console
+has its DSP firmware). **Pass:** `fps` >= 55, `gaps` 0, `hud` <= 0.5 ms. Compare with Azahar (59.81 / 59.86 / 59.76 fps, `hud`
+0.07 ms, `bottom` 2.27-2.40 ms) and with M2's console figures @60 (60.5 fps). Also record `audio` and whether the level
+music plays (M1 ships `Music/00-15.ogg`; the in-game Tremor decoding cost on the console is the survey's open item 3).
+
+**End:** ftpd: delete `/3ds/alephone/debug-perf`, the `M1 HUD Test` plugin folder, any `screen-perf-*` files; put `scenario.txt`
+and `Marathon Preferences` back from `card-before/` (unless the user keeps a setting); list the folder and compare. Kill stale
+`3dslink` processes. **Record** in `M1_HUD.md`, a new section "Console", and in `PERF.md`, "Marathon 1: the native HUD —
+console" (the bench table, `audio`, music yes/no); update this runbook's head line, `CLAUDE.md`'s state paragraph and the memory
+note `m1-support-status`. One commit, subject `3DS port: M1 HUD console: <one-line result>`, on `3ds-m1`. **Then ask the user**
+whether to merge `3ds-m1` (and into which branch: `3ds-ux1` or, after UX1's merge, `3ds-port`). A defect found on the console:
+record it, stop that step, tell the user, and ask before fixing.

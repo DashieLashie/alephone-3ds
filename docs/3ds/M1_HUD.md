@@ -128,7 +128,7 @@ Everything new is behind `shapes_file_is_m1()`: M2 and Infinity take the same co
 | 1 (implemented) | patches 61-63, 65, `hud_m1_3ds.cpp`: the full M1 panel in `HUD_Buffer` | **1: per-element diff of a `HUD_Buffer` dump against the Lua reference** (blinker phase and blips excluded; differences recorded), and the user's look |
 | 2 (done, Azahar) | the strip in `bottom_3ds.cpp`, patch 64 | **2:** the bottom capture matches the mockup; M1 HUD + Map @60 on L0/L6/L20 ≥ 55 fps in Azahar (`AUDIO=1`), `hud` ≤ 0.5 ms, `bottom` like M2's; M2 bench unchanged; 0 warnings; ppcheck; OFF build `nm` 0 |
 | 3 (done, Azahar; gate 3 approved 2026-12-02) | test plugin "M1 HUD Test" (every weapon, 1x/2x/3x shield, oxygen drain) + input scripts (weapons, firing, inventory, terminal, save/load, level change) | **3:** captures of every state reviewed |
-| 4 | `PATCHES.md`, `PERF.md`, a console runbook in `NEXT-SPRINT.md` | commits on `3ds-m1` when the user asks |
+| 4 (done 2026-12-02) | `PATCHES.md`, `PERF.md`, a console runbook in `NEXT-SPRINT.md` ("M1 HUD console check") | commits on `3ds-m1` when the user asks |
 
 ## Phase 1 results (2026-11-30, Azahar — non-authoritative)
 
@@ -218,6 +218,16 @@ plugin spawns nothing and the sensor is checked with the level's own monsters. N
 dialogs). **UNVERIFIED:** that a loaded game enters the map, and redraws the HUD, the way the level change in s19 does;
 check it in the console run.
 
+## Console check (pending)
+
+Not run: the user had no console at hand when phase 4 was written. The runbook is `NEXT-SPRINT.md` "M1 HUD console check"
+(~40 min, 6 launches): the strip's look on the real LCD, save and load, the Classic preference, optionally every state with
+the test plugin, and the bench @60 on L0/L6/L20 with level music. Results go in a new section here ("Console") and in
+`PERF.md`.
+
 ## Open risks (UNVERIFIED)
-- The Lua reference is drawn with alpha blits; small pixel differences from the C++ path are expected.
+- Save and load (above): not reached in Azahar.
+- Speed on the console: every figure above is Azahar's. M2's HUD path, which this one mirrors, costs the same on both.
+- Level music in game: M1 is the first scenario that decodes Ogg music while playing; its cost on the console is unmeasured.
+- The Lua reference is drawn with alpha blits: no difference showed up at gate 1 (only the kept weapon-name offset).
 - Out of scope: the no-sound music reload (`PERF.md`), a faithful Classic, other Lua HUD plugins, Infinity.
