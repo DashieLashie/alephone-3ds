@@ -26,8 +26,8 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
   is in `PERF.md` "Stage 10 ..." sections, the `port-stage10-*` tags and `CITRO3D_DESIGN.md` section 7; renderer rules are in
   `ports/3ds/render_c3d/CLAUDE.md`. Still open: the rest of the M9 fix console check, then tag `port-stage10-M9b`
   (`NEXT-SPRINT.md` "M9 fix console check"). Traps from it: under Azahar's software backend run films with `gxq_budget 3`
-  (it faults when a draw samples FCRAM and VRAM textures together); use the test-only `quiet 1` key in console busy
-  comparisons (the 1 Hz stats print costs ~2 ms of busy time); Brightness was removed from the options (`PATCHES.md` 56).
+  (it faults when a draw samples FCRAM and VRAM textures together); with a `debug-c3d` file, set `quiet 1` in console busy
+  comparisons (the 1 Hz stats print costs one ~60 ms frame a second; off without a file since 2026-12-23); Brightness was removed from the options (`PATCHES.md` 56).
   Another session may run Azahar on the same emulated card: take `~/Applications/Azahar-2126.2/user/.run-lock`
   (mkdir/rmdir) around every run.
 - Nothing is pending on `3ds-port`: the "Catch-up runbook (stage 3)" in `NEXT-SPRINT.md` (a sprint stage, not port

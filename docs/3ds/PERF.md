@@ -1962,7 +1962,8 @@ turn in place; transcripts `stut-base.txt`, `stut-quiet.txt` (not in git). Build
 the profiler's window line (still printed) is not the cause. Run 3 (`quiet 1` and no `log` line) was not needed.
 The printing also cost about 2 ms of busy time per frame, almost all in `present` (1.93 → 0.49 ms; the 3dslink
 mirror and the SD write), so **G2-b above is overstated for L0 by about 2 ms (+6.15 → +3.46 against SW)**. L6 and
-L20 were not re-run; the same ~2 ms is expected, not measured. A shipping build has none of these prints.
+L20 were not re-run; the same ~2 ms is expected, not measured. A shipping build has none of these prints (true of the software
+build then; **wrong since the GPU renderer became the default**, `0.1.0-beta1` included: "The stats hitch in shipping builds" below).
 Any later console busy comparison (M6) must use `quiet 1`. Not committed: the user decides whether `quiet` stays.
 
 
@@ -2790,3 +2791,24 @@ M1 L0, HUD + Map @60, `build-3ds-c3d-prof`, 1 run each, settle 4 s, measure 8 s 
 | after, sound on | 59.74 | 16.74 | 0.67 | 6.77 |
 
 With sound on nothing changes: `audio` was 6.79 ms on L0 before (`m1hud-p2-hudmap.txt`).
+
+## The stats hitch in shipping builds (New 3DS, 2026-12-23)
+
+Found in the M1 console check (the user: "not as smooth as Marathon 2"; part of that was M1's fresh preferences at the 30 fps
+default). The once-a-second `[c3d]` stats printers (`stats_tick()` in `back/context.cpp` and `front/frame.cpp`; "Stutter
+follow-up" above) were on by default, and since `24e827ede` a release build uses the GPU renderer by default, so every player got
+one long frame a second, in Marathon 2 too: the card's log of the installed CIA (`0.1.0-beta1`) has the lines, with mostly 55-57
+presents a second. **Fix:** without a `debug-c3d` file `quiet` is 1 (`load_config()`, `back/context.cpp`); the final stats stay.
+A file keeps the default 0, so the test configs and their log checks are unchanged. Port code only, no `PATCHES.md` entry.
+
+M1 L0, HUD + Map @60, slider 0, `build-3ds-c3d-prof` at `e96e31656` over 3dslink, one run each; the only intended difference is
+`quiet` (`m9-bench-s0.cfg` holds the preference's own settings plus `quiet 1`):
+
+| Run | fps | frame (ms) | `present` (ms) | longest frame per 1 s window | BENCH `max` |
+| --- | ---: | ---: | ---: | --- | ---: |
+| no file (stats on) | 56.91 | 17.57 | 0.86 | about 53-71 ms | 71.24 |
+| `quiet 1` | 60.58 | 16.51 | 0.13 | about 17-22 ms | 22.13 |
+
+M2's console figure for the same spot is 60.54 fps with `quiet 1` ("Stage 10 M9", bench s0). **Azahar — non-authoritative**
+(fixed build, M1 L0, 8 s): no file: 0 stats lines, 7 final lines, 698 / 698 frames direct, 59.86 fps; `m6-bench-direct.cfg`: 47
+stats lines, 59.86 fps (Azahar does not show the hitch). Host tests: 2 658 695 checks, 0 failures; three builds, 0 warnings.

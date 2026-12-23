@@ -122,7 +122,12 @@ void load_config()
 	s_cfg_loaded = true;
 	std::ifstream in(a1_3ds::user_dir() + "/debug-c3d");
 	if (!in)
+	{
+		// Players: the once-a-second stats cost one ~60 ms frame each second on the console (SD log, PERF.md "The
+		// stats hitch in shipping builds"). The final stats stay; a debug-c3d file has them unless it says quiet 1.
+		s_cfg.quiet = true;
 		return;
+	}
 	s_cfg_file = true;
 	std::stringstream text;
 	text << in.rdbuf();
