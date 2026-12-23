@@ -190,6 +190,9 @@ bool exit_requested();
 // during a present. The stage 10 present gate reads it (docs/3ds/CITRO3D_DESIGN.md 5.6.1 a).
 bool app_suspended();
 
+// True on a New 3DS / New 2DS family console (read once in boot_begin; false before it).
+bool is_new_3ds();
+
 // The main thread's kernel thread id (0 before boot_begin), for diagnostics.
 unsigned long main_thread_id();
 

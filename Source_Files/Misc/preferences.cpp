@@ -118,6 +118,7 @@ May 22, 2003 (Woody Zenfell):
 #endif
 
 #ifdef A1_PLATFORM_3DS
+#include "a1_3ds_platform.h"
 namespace a1_3ds { void time_mark(const char* what); }	// timed log (docs/3ds/NEXT-SPRINT.md)
 namespace a1_3ds { const std::string& console_user_name(); }	// UTF-8 (docs/3ds/PATCHES.md 50)
 #endif
@@ -4316,6 +4317,8 @@ static void default_graphics_preferences(graphics_preferences_data *preferences)
 	preferences->bottom_screen = 0;   // a1_3ds::BottomHudMap
 #ifdef A1_RENDER_C3D
 	preferences->c3d_renderer = 1;    // GPU (experimental): the release default (user, 2026-11-17)
+	if (a1_3ds::is_new_3ds())
+		preferences->fps_target = 60;  // holds 60 on a New 3DS (user, 2026-12-23); Old 3DS untested: 30
 #endif
 #endif
 }

@@ -80,6 +80,7 @@ reserved there for the engine hooks of M6 and M8, and are now used).
 | 59 | `Source_Files/XML/Plugins.cpp`, `Files/FileHandler.cpp`, `FileHandler.h` | UX1 U3 B: the plugin scan does not search below a plugin's own folder and reads no modification times | a plugin nested inside another plugin's folder is not found |
 | 60 | `Source_Files/Sound/SoundFile.cpp` | UX1 U3 C: a sound definition's headers read on first use, not all at every open | none |
 | 66 | `Source_Files/Sound/Music.cpp`, `OpenALManager.h` | level music is not reopened on every frame without an audio device | none |
+| 67 | `Source_Files/Misc/preferences.cpp` | Framerate Target defaults to 60 with the GPU build on a New 3DS | none |
 
 The complete list of stubs and lost functionality, including items not tied
 to a source patch (libsndfile codecs, Lua/newlib behaviour), is the table in
@@ -1313,3 +1314,15 @@ Added 2026-12-23 on branch `3ds-m1`.
 
 **Non-3DS check** (2026-12-23, `ppcheck.sh "Music.cpp OpenALManager.h" "Music.cpp OpenALManager.cpp SoundManager.cpp"`, both
 volumes): all IDENTICAL; `-fsyntax-only` exit 0, 0 diagnostics in all six.
+
+## Framerate Target 60 by default (67)
+
+Added 2026-12-23 on branch `3ds-m1` (user decision, after M1's fresh preferences felt slow at 30).
+
+67. **`Misc/preferences.cpp` `default_graphics_preferences()`.** With `A1_RENDER_C3D` and `a1_3ds::is_new_3ds()` (new; read once in
+    `boot_begin()`), `fps_target` starts at 60, which the GPU renderer holds on the console (`PERF.md`, M1 and M2 at 60.5 fps). The
+    software build and an Old 3DS (no hardware to test on) keep upstream's 30. Saved preferences are not touched.
+
+**Azahar** (2026-12-23), `fps_target` in the written preferences: GPU build, New 3DS, fresh: 60; the same with a saved 30: 30;
+software build, New 3DS, fresh: 30; GPU build, Old 3DS mode, fresh: 30. **Non-3DS check** (`ppcheck.sh preferences.cpp
+preferences.cpp`): **DIFFER: 20 lines, 0 with numbers normalised** (only `__LINE__` shifts), `-fsyntax-only` 0 diagnostics.
