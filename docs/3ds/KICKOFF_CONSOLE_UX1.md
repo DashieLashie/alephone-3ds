@@ -54,8 +54,8 @@ an SD cache of the cleaned picture if the console shows > 0.3 s); U3's saving pe
   U2; then M8 and M6b, which change the Preferences.
 
 - **Session M1 (Marathon 1, ~40 min, 6 launches):** `NEXT-SPRINT.md` "M1 HUD console check", independent of the other two; it has
-  its own builds, card setup and records. **The user chose to run it first (2026-12-23).** It needs M1's data on the card, which
-  U2 step 3 can then reuse.
+  its own builds, card setup and records. **Run 2026-12-23: passed.** M1's data is on the card now,
+  so U2 step 3 only lacks Infinity's.
 
 Ask me which session to start with. Before each launch, tell me which files go on the card and what to do with the console.
 

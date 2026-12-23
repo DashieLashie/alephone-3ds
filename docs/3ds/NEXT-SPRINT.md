@@ -782,7 +782,7 @@ Logs and captures were in the session scratchpad, not kept.
   resources, `.scen`, `.shps`, `.sndz`) loaded without a message.
 
 **Update 2026-12-02:** items (1) and (2) are done on branch `3ds-m1`: a native C++ M1 HUD replaces the stock Lua one and
-draws in HUD + Map (`M1_HUD.md`). Items (3) and (4) are the "M1 HUD console check" at the end of this file.
+draws in HUD + Map (`M1_HUD.md`). Items (3) and (4) are the "M1 HUD console check" at the end of this file: **done 2026-12-23**.
 
 ## Stage 2 runbook (with the user and the console)
 1. **Questions first** (no console needed): the two map-zoom choices (A.3). Items 8
@@ -2152,7 +2152,7 @@ As of 2026-11-30 the open console checks are U1, U2, U3 (below), the rest of "M9
 "M6b console check". `docs/3ds/KICKOFF_CONSOLE_UX1.md` gives the order (two sessions), the binaries to use (rebuilt from
 `3ds-ux1`), the corrections to these runbooks' build lines, and where each result is recorded.
 
-Since 2026-12-02 also the "M1 HUD console check" (end of this file, branch `3ds-m1`, its own binaries; not in the kickoff's table).
+The "M1 HUD console check" (end of this file) was run on 2026-12-23: passed.
 
 ## U1 console check (the deeper sky in stereo 3D; ~30 min, 9 launches plus the bench; when the user is at the console)
 
@@ -2249,7 +2249,7 @@ measured to `initialize_application() done`).
 
 ## M1 HUD console check (Marathon 1's native HUD; ~40 min, 6 launches; when the user is at the console)
 
-**Not run yet** (written 2026-12-02, branch `3ds-m1`; design and Azahar results `M1_HUD.md`, engine hooks `PATCHES.md` 61-65,
+**Run on the console 2026-12-23: passed** (steps 1-3 and 5; the optional step 4 not run; `M1_HUD.md` "Console"). (Written 2026-12-02, branch `3ds-m1`; design and Azahar results `M1_HUD.md`, engine hooks `PATCHES.md` 61-65,
 speed `PERF.md` "Marathon 1: the native HUD"). Questions: is the halved strip readable on the real bottom LCD; does M1 HUD + Map
 hold >= 55 fps @60 on the console; does the sensor show blips; **does a loaded game come back with the HUD drawn** (the one state
 phase 3 could not reach: `M1_HUD.md` "Phase 3 results", UNVERIFIED); does M1's level music play, and at what cost (the survey's

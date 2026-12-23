@@ -215,19 +215,24 @@ Run `states-5` (the fifth; contact sheet `build/m1hud/states-5/strips.png`, ever
 Found on the way (test tooling, not the HUD): a SELECT pressed during the terminal's "Disconnecting..." screen is lost
 (the script waits 4 s after leaving it); M2's monster mnemonics ("bob", "fighter") are invalid with M1's physics, so the
 plugin spawns nothing and the sensor is checked with the level's own monsters. Not covered: save and load (needs the
-dialogs). **UNVERIFIED:** that a loaded game enters the map, and redraws the HUD, the way the level change in s19 does;
-check it in the console run.
+dialogs). A loaded game redraws the HUD: seen on the console, 2026-12-23 (below).
 
-## Console check (pending)
+## Console (New 3DS, 2026-12-23): passed
 
-Not run: the user had no console at hand when phase 4 was written. The runbook is `NEXT-SPRINT.md` "M1 HUD console check"
-(~40 min, 6 launches): the strip's look on the real LCD, save and load, the Classic preference, optionally every state with
-the test plugin, and the bench @60 on L0/L6/L20 with level music. Results go in a new section here ("Console") and in
-`PERF.md`.
+Runbook `NEXT-SPRINT.md` "M1 HUD console check", steps 1, 2, 3 and 5; the optional step 4 (every state with the test plugin) was
+not run. Logs in `build-3ds/hw/m1-console/` (not in git). Builds from `e96e31656`; the L6 and L20 benches from `7b5a7b205`.
+
+| Step | Result |
+| --- | --- |
+| 1. The look, in play | **pass** (user: everything on the checklist works): strip readable, bars, sensor blips, ammo and inventory updates, shield loss, terminal, SELECT; the level music plays |
+| 2. Save and load | **pass** (user): the loaded game shows the whole HUD, and it goes on updating. The save took ~1.2 s |
+| 3. Classic preference | **pass** (user): HUD + Map all the same (patch 64) |
+| 5. Bench @60 | **pass**: 60.58 / 60.53 / 60.59 fps on L0 / L6 / L20, `hud` 0.06 ms (`PERF.md` "Marathon 1: the native HUD — console") |
+
+Launch 1: 0 audio underruns in 7.7 min. Found on the way: M1 felt less smooth than M2 because a new `Marathon Preferences` starts at the
+30 fps default (M2's was at 60), and because of the once-a-second stats hitch, which M2 had too (fixed, `PERF.md` "The stats
+hitch in shipping builds"). At 60 the user finds it smooth.
 
 ## Open risks (UNVERIFIED)
-- Save and load (above): not reached in Azahar.
-- Speed on the console: every figure above is Azahar's. M2's HUD path, which this one mirrors, costs the same on both.
-- Level music in game: M1 is the first scenario that decodes Ogg music while playing; its cost on the console is unmeasured.
 - The Lua reference is drawn with alpha blits: no difference showed up at gate 1 (only the kept weapon-name offset).
 - Out of scope: a faithful Classic, other Lua HUD plugins, Infinity.

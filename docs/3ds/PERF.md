@@ -2812,3 +2812,18 @@ M1 L0, HUD + Map @60, slider 0, `build-3ds-c3d-prof` at `e96e31656` over 3dslink
 M2's console figure for the same spot is 60.54 fps with `quiet 1` ("Stage 10 M9", bench s0). **Azahar — non-authoritative**
 (fixed build, M1 L0, 8 s): no file: 0 stats lines, 7 final lines, 698 / 698 frames direct, 59.86 fps; `m6-bench-direct.cfg`: 47
 stats lines, 59.86 fps (Azahar does not show the hitch). Host tests: 2 658 695 checks, 0 failures; three builds, 0 warnings.
+
+## Marathon 1: the native HUD — console (New 3DS, 2026-12-23)
+
+HUD + Map @60, slider 0, sound on with level music, `build-3ds-c3d-prof` over 3dslink, 20 s, one run per level. L0: `e96e31656` with
+`m9-bench-s0.cfg` (`quiet 1`); L6 and L20: `7b5a7b205` without a `debug-c3d` file, as a player has it (0 stats lines). `gaps` 0.
+
+| Level | fps | frame | max | busy | `hud` | `bottom` | `c3d_draw` | `audio` | music decoding |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| L0 | 60.58 | 16.51 | 22.13 | 12.77 | 0.06 | 1.70 | 1.13 | 4.89 | 6.2 % of real time (`07.ogg`) |
+| L6 | 60.53 | 16.52 | 24.15 | 13.25 | 0.06 | 1.81 | 0.80 | 5.08 | 6.6 % (`01.ogg`) |
+| L20 | 60.59 | 16.51 | 23.77 | 12.93 | 0.06 | 1.74 | 0.85 | 4.92 | 6.2 % (`08.ogg`) |
+
+The same as M2 (60.5 fps, busy 13.1-13.4 ms, "Stage 10 M9"). The goal (>= 55 fps, `hud` <= 0.5 ms) is met. Audio callback: about
+28 % average load, 0 over budget, 0 underruns; the longest music request is 10.0 ms of the 31.29 ms buffer. busy = frame - idle,
+so it includes the wait for the display (`c3d_vblank`, 7.5-8.0 ms).

@@ -16,7 +16,7 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
 - **Marathon 1 on branch `3ds-m1` (from `3ds-ux1`, 2026-11-30, not merged, not pushed):** a native C++ M1 HUD replaces the
   stock Lua "Default HUD" (~220 ms/frame): drawn at M1's 640x480 coordinates into `HUD_Buffer`, cut into a bottom-screen strip
   (`PATCHES.md` 61-65, `ports/3ds/source/hud_m1_3ds.cpp`). Gates 0-3 passed in Azahar (M1 HUD + Map @60 59.8 fps; every HUD state
-  captured, `M1 HUD Test` plugin); phase 4 docs done 2026-12-02. **The console check is pending:** `NEXT-SPRINT.md` "M1 HUD console check". Design, gates and results: `docs/3ds/M1_HUD.md`. The level music reload without a DSP
+  captured, `M1 HUD Test` plugin); phase 4 docs done 2026-12-02. **Console check passed 2026-12-23** (60.5 fps on L0/L6/L20, save/load; `M1_HUD.md` "Console"); the merge is the user's call. Design, gates and results: `docs/3ds/M1_HUD.md`. The level music reload without a DSP
   firmware is fixed (`PATCHES.md` 66, 2026-12-23).
 - Upstream base: tag `release-20260930` (`fc4c274`, v1.11.1). Port branch: **`3ds-port`** (checked out in the main
   checkout, `/Users/dashielashie/Desktop/Aleph_3ds`). There is no local `main`.
