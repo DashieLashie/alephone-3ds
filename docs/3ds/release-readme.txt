@@ -49,7 +49,8 @@ Graphics options (Preferences > Graphics)
   If you see a rendering problem, switch to Software and please report it.
 - Bottom Screen: "HUD + Map" (default; the view fills the top screen, the HUD and map are on the bottom
   screen) or "Classic" (the original layout on the top screen; always drawn by the Software renderer).
-- Framerate Target: the GPU renderer and stereo 3D were tuned at 60.
+- Framerate Target: 60 for new players on a New 3DS. Preferences saved by an earlier version may still say 30;
+  set it to 60 for the smoothest picture.
 
 
 Known limits

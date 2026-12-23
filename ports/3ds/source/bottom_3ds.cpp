@@ -5,7 +5,8 @@
 	game frame's bottom screen to bottom_frame():
 
 	- the HUD buffer (640x160, drawn by the engine as always) averaged 2x2
-	  to 320x80 at the top;
+	  to 320x80 at the top (Marathon 1: a strip cut out of its full 640x480
+	  panel, draw_m1_strip());
 	- under it, 320x160, the overhead map, rendered at the bottom screen's
 	  own resolution by the engine's map renderer into a separate surface
 	  (the main map, opened with the map key, is untouched). It has its own
@@ -27,6 +28,7 @@
 	(at your option) any later version.
 */
 #include "a1_3ds_platform.h"
+#include "a1_3ds_m1_hud_layout.h"
 
 #include "cseries.h"
 #include "map.h"
@@ -41,9 +43,13 @@
 
 #include <SDL2/SDL.h>
 
+#include <cstdio>
+#include <string>
+
 extern SDL_Surface* HUD_Buffer;   // RenderOther/screen.cpp
 extern struct view_data* world_view;
 extern font_info* GetInterfaceFont(short font_index);   // RenderOther/screen_drawing.cpp
+extern bool shapes_file_is_m1();                         // RenderMain/shapes.cpp
 
 namespace a1_3ds {
 
@@ -99,11 +105,30 @@ void centred_text(const char* text, int x, int y, int w, int h, uint32_t pixel)
 	draw_text(s_surface, text, x + (w - tw) / 2, base, pixel, font, styleNormal);
 }
 
+// Marathon 1 (docs/3ds/M1_HUD.md): its HUD fills the whole 640x480 HUD_Buffer at M1's own
+// coordinates; the groups of the approved layout are cut out of it into the 640x160 strip,
+// halved like M2's rows 320-480. Every group is even-aligned (static_assert in the layout header),
+// so halving never mixes two groups or a group and the black around it.
+void draw_m1_strip()
+{
+	fill(0, 0, kW, kHudH, rgb(0, 0, 0));
+	const Uint8* src = static_cast<const Uint8*>(HUD_Buffer->pixels);
+	Uint8* dst = static_cast<Uint8*>(s_surface->pixels);
+	for (const M1HudGroup& g : kM1HudGroups)
+		half_blit(src + g.sy * HUD_Buffer->pitch + g.sx * 4, HUD_Buffer->pitch, g.w / 2, g.h / 2,
+		          dst + (g.dy / 2) * s_surface->pitch + (g.dx / 2) * 4, s_surface->pitch);
+}
+
 void draw_hud()
 {
 	if (HUD_Buffer && HUD_Buffer->w == 640 && HUD_Buffer->h == 480 && HUD_Buffer->format->BytesPerPixel == 4 &&
 	    get_screen_mode()->hud)
 	{
+		if (shapes_file_is_m1())
+		{
+			draw_m1_strip();
+			return;
+		}
 		const Uint8* src = static_cast<const Uint8*>(HUD_Buffer->pixels) + 320 * HUD_Buffer->pitch;
 		half_blit(src, HUD_Buffer->pitch, kW, kHudH, s_surface->pixels, s_surface->pitch);
 	}
@@ -245,6 +270,25 @@ void bottom_frame(BottomMode mode, bool hud_changed)
 	s_full = s_map_dirty = false;
 	if (changed)
 		present_bottom(s_surface->pixels, s_surface->pitch);
+}
+
+// The input script's "surfaces TAG" command (docs/3ds/M1_HUD.md): the engine's
+// own 640x480 surfaces, before any halving, as BMPs in the user folder.
+// surface-TAG-hud.bmp is HUD_Buffer (what the HUD drew); surface-TAG-main.bmp is
+// the main surface (in Classic, the view with the HUD or a Lua HUD on it).
+void save_surfaces(const std::string& tag)
+{
+	const auto save = [&](SDL_Surface* s, const char* what) {
+		if (!s)
+			return;
+		const std::string path = user_dir() + "/surface-" + tag + "-" + what + ".bmp";
+		if (SDL_SaveBMP(s, path.c_str()) == 0)
+			printf("[3ds] saved %s (%dx%d)\n", path.c_str(), s->w, s->h);
+		else
+			printf("[3ds] could not save %s: %s\n", path.c_str(), SDL_GetError());
+	};
+	save(HUD_Buffer, "hud");
+	save(MainScreenSurface(), "main");
 }
 
 } // namespace a1_3ds

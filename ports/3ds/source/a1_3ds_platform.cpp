@@ -1048,6 +1048,13 @@ const std::string& resource_dir()
 
 // --- boot ------------------------------------------------------------------
 
+static bool s_is_new_3ds = false;
+
+bool is_new_3ds()
+{
+	return s_is_new_3ds;
+}
+
 bool boot_begin(int& argc, char**& argv)
 {
 	const bool no_argv = argc < 1 || !argv || !argv[0];
@@ -1113,9 +1120,8 @@ bool boot_begin(int& argc, char**& argv)
 		printf("[3ds] entropy: psInit failed (0x%08lX); using the tick/clock fallback\n",
 		       static_cast<unsigned long>(entropy_source().rc));
 
-	bool is_new3ds = false;
-	APT_CheckNew3DS(&is_new3ds);
-	printf("[3ds] Aleph One 3DS boot (%s 3DS)\n", is_new3ds ? "New" : "Old");
+	APT_CheckNew3DS(&s_is_new_3ds);
+	printf("[3ds] Aleph One 3DS boot (%s 3DS)\n", s_is_new_3ds ? "New" : "Old");
 	// d7 (docs/3ds/CITRO3D_DESIGN.md 5.6.3 step 3a): which aptExit() branch the launcher's run
 	// flags select, and what libctru will call last.
 	{
@@ -1235,8 +1241,11 @@ void audio_report_thread(void*)
 }
 } // namespace
 
+void menu_displayed();   // menu_3ds.cpp: the cursor back on BEGIN NEW GAME
+
 void main_menu_displayed()
 {
+	menu_displayed();
 	static bool reported = false;
 	if (reported || !s_boot_begun)
 		return;

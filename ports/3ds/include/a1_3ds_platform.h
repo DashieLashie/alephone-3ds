@@ -15,10 +15,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 class Decoder;          // Sound/Decoder.h
 class FileSpecifier;    // Files/FileHandler.h
+struct SDL_Surface;     // SDL2
+union SDL_Event;
 
 namespace a1_3ds {
 
@@ -64,6 +67,23 @@ void show_saving();
 // Called each time the main menu is displayed; the first call logs time to
 // menu, memory and the video setup.
 void main_menu_displayed();
+
+// --- The bottom-screen main menu (docs/3ds/MENU.md; ports/3ds/source/menu_3ds.cpp) ---
+
+// True when this scenario gets the split menu (Marathon 2, Infinity, Marathon 1):
+// the engine then draws no menu highlight and no badge on the top screen.
+bool main_menu_custom();
+// The main menu's top picture with the buttons filled in, for MAIN_MENU_BASE
+// when main_menu_custom(); nullptr otherwise (the engine draws its own).
+std::shared_ptr<SDL_Surface> menu_top_picture(int pict_resource_number);
+// Around the engine's repaint of the main menu (interface.cpp
+// update_interface_display): the present between them keeps the bottom screen,
+// and _end draws the bottom menu when it changed.
+void menu_frame_begin();
+void menu_frame_end();
+// The engine's event loop (shell.cpp process_event): true if the event was the
+// menu's choice (carried out here).
+bool menu_event(const SDL_Event& event);
 
 // --- Errors ----------------------------------------------------------------
 
@@ -169,6 +189,9 @@ bool exit_requested();
 // restore hook ever runs, so this stays true; on hardware that is the only time it is true
 // during a present. The stage 10 present gate reads it (docs/3ds/CITRO3D_DESIGN.md 5.6.1 a).
 bool app_suspended();
+
+// True on a New 3DS / New 2DS family console (read once in boot_begin; false before it).
+bool is_new_3ds();
 
 // The main thread's kernel thread id (0 before boot_begin), for diagnostics.
 unsigned long main_thread_id();

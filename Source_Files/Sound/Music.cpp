@@ -110,6 +110,11 @@ void Music::Idle()
 {
 	if (!SoundManager::instance()->IsInitialized() || !SoundManager::instance()->IsActive() || OpenALManager::Get()->IsPaused()) return;
 
+#ifdef A1_PLATFORM_3DS
+	// Without an audio device PlayMusic() returns nothing, so the level slot
+	// never plays and the track would be opened again on every frame.
+	if (OpenALManager::Get()->IsProcessingAudio())
+#endif
 	if (get_game_state() == _game_in_progress && !music_slots[MusicSlot::Level].Playing() && LoadLevelMusic()) 
 	{
 		music_slots[MusicSlot::Level].Play();

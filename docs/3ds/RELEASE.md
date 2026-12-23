@@ -88,6 +88,11 @@ never against `origin`). The GPL needs the source: the tag on the public fork co
 
 ## Published
 
+- **`0.1.0-beta2`** (2026-12-23, user): tag `3ds-v0.1.0-beta2` on `97ecf4914` (`3ds-port`), GitHub pre-release
+  https://github.com/DashieLashie/alephone-3ds/releases/tag/3ds-v0.1.0-beta2. beta1 plus one fix, the once-a-second stats hitch
+  (`PERF.md` "The stats hitch in shipping builds"). The fix was measured on the console in `3ds-m1`'s build; the released `.3dsx`
+  itself was run in Azahar only (script 06: 0 stats lines, clean exit) and its CIA was not installed. UX1, M1 and the 60 fps
+  default are not in it.
 - **`0.1.0-beta1`** (2026-11-17, user): tag `3ds-v0.1.0-beta1` on `8d8614e4a`, GitHub pre-release
   https://github.com/DashieLashie/alephone-3ds/releases/tag/3ds-v0.1.0-beta1 with the zip, the CIA and `SHA256SUMS.txt`.
   Rebuilt from that commit: `alephone.elf` / `.3dsx` byte-identical to the console-tested build (`815b886eb`); the CIA's

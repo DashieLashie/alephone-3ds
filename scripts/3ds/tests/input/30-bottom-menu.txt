@@ -1,0 +1,128 @@
+# UX1 U2 (docs/3ds/MENU.md): the bottom-screen main menu. Run on Marathon 2, Infinity and
+# Marathon 1 (scenario.txt). Cell centres with a 28 px theme pill (the log's "menu:" lines say
+# which theme is active): row 0 (BEGIN NEW GAME) y 37; rows 1-4 y 77 / 111 / 145 / 179; columns
+# x 86 / 234. The attract demo starts 30 s after the menu appears or a command returns (moving
+# the cursor does not reset it, upstream behaviour): a Preferences round trip resets it between
+# the segments below.
+wait 2500
+screens u2-menu
+log --- D-Pad: down (CONTINUE), right (PREFERENCES), down x3 (QUIT) ---
+tap DOWN
+wait 300
+screens u2-dpad-continue
+tap RIGHT
+wait 300
+screens u2-dpad-prefs
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+screens u2-dpad-quit
+log --- D-Pad up x4: back to BEGIN NEW GAME ---
+tap UP
+wait 200
+tap UP
+wait 200
+tap UP
+wait 200
+tap UP
+wait 300
+screens u2-dpad-top
+log --- D-Pad to PREFERENCES, A: the dialog (legend below); B closes it ---
+tap DOWN
+wait 200
+tap RIGHT
+wait 200
+tap A
+wait 2500
+screens u2-prefs
+tap B
+wait 2500
+screens u2-after-prefs
+log --- press on QUIT, slide off, release: nothing happens ---
+touch 234 179
+wait 300
+screens u2-quit-pressed
+drag 234 179 234 111 300
+untouch
+wait 800
+screens u2-slide-off
+log --- taps between cells: nothing ---
+touch 160 94
+wait 150
+untouch
+wait 300
+touch 10 230
+wait 150
+untouch
+wait 800
+screens u2-dead-taps
+log --- tap PREFERENCES, B (resets the demo countdown) ---
+touch 234 77
+wait 150
+untouch
+wait 2500
+screens u2-prefs-touch
+tap B
+wait 2500
+log --- HOME for 2 s at the menu ---
+home 2000
+wait 1500
+screens u2-after-home
+log --- sleep for 2 s at the menu ---
+sleep 2000
+wait 1500
+screens u2-after-sleep
+log --- tap ABOUT, close with B ---
+touch 86 179
+wait 150
+untouch
+wait 2500
+screens u2-about
+tap B
+wait 2500
+screens u2-after-about
+log --- tap PREFERENCES, B (resets the demo countdown) ---
+touch 234 77
+wait 150
+untouch
+wait 2500
+tap B
+wait 2500
+log --- tap CREDITS, then B until the menu is back ---
+touch 234 145
+wait 150
+untouch
+wait 2500
+screens u2-credits
+tap B
+wait 800
+tap B
+wait 800
+tap B
+wait 800
+tap B
+wait 800
+tap B
+wait 800
+tap B
+wait 800
+tap B
+wait 800
+tap B
+wait 2500
+screens u2-after-credits
+log --- tap BEGIN NEW GAME: chapter, then the game with HUD + map ---
+touch 160 37
+wait 150
+untouch
+wait 3000
+screens u2-chapter
+tap A
+wait 15000
+screens u2-game
+log --- HOME > Close ---
+quit
+wait 5000

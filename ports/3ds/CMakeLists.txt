@@ -342,6 +342,10 @@ target_sources(alephone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source/video_3ds.cp
 # The bottom screen in game: the HUD and the map
 # (docs/3ds/STAGE7.md).
 target_sources(alephone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source/bottom_3ds.cpp")
+# The native Marathon 1 HUD (docs/3ds/M1_HUD.md, PATCHES.md 61-65).
+target_sources(alephone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source/hud_m1_3ds.cpp")
+# The bottom-screen main menu (docs/3ds/MENU.md, UX1 U2).
+target_sources(alephone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source/menu_3ds.cpp")
 # Frame profiler (A1_PROFILE builds; docs/3ds/PERF.md).
 if(A1_PROFILE)
   target_sources(alephone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source/profile_3ds.cpp")

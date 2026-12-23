@@ -1962,7 +1962,8 @@ turn in place; transcripts `stut-base.txt`, `stut-quiet.txt` (not in git). Build
 the profiler's window line (still printed) is not the cause. Run 3 (`quiet 1` and no `log` line) was not needed.
 The printing also cost about 2 ms of busy time per frame, almost all in `present` (1.93 → 0.49 ms; the 3dslink
 mirror and the SD write), so **G2-b above is overstated for L0 by about 2 ms (+6.15 → +3.46 against SW)**. L6 and
-L20 were not re-run; the same ~2 ms is expected, not measured. A shipping build has none of these prints.
+L20 were not re-run; the same ~2 ms is expected, not measured. A shipping build has none of these prints (true of the software
+build then; **wrong since the GPU renderer became the default**, `0.1.0-beta1` included: "The stats hitch in shipping builds" below).
 Any later console busy comparison (M6) must use `quiet 1`. Not committed: the user decides whether `quiet` stays.
 
 
@@ -2592,3 +2593,237 @@ the fix; these runs check that the smaller sky shift breaks nothing:
 | Host tests, builds | 2 658 061 checks, 0 failures; both citro3d builds 0 warnings |
 
 Not reviewed by `c3d-critic` (a constant and a clamp; the console result is the evidence).
+
+## UX1 U1 — deeper sky (Azahar — non-authoritative)
+
+Recorded 2026-11-21 on `3ds-ux1` (design section 7 "U1 — deeper sky", research `docs/3ds/research/UX1-R1-sky.md`, decisions
+`UX1-DECISIONS.md`). **No engine edit, no shader edit, `w` untouched, no `PATCHES.md` entry.** On a shifted pass a landscape draw is issued
+with the stereo uniform `(x·s, 0, −near, 0)`, `s = stereo_sky / 100` (default **130**, the preference path too); landscape edge strips
+widen to `stereo_edge_px_land`; counter `sky_sets` on the "stereo final" line; a sixth T1 quad with a landscape key. Binary
+`build-3ds-c3d-prof` md5 `804c1ba9…` (the same code as `build-3ds-c3d`); host GPU = "hw" (Azahar's default backend, Vulkan), "sw" =
+Azahar's software backend with `gxq_budget 3` (`AZAHAR_GRAPHICS_API=0`). **Nothing was run on the console.** Configs
+`scripts/3ds/tests/c3d/u1-*.cfg`, the disparity tool `scripts/3ds/tests/sky-disparity.py` (Python `-I`, PIL + numpy); logs and captures
+under the session's scratch directory (not in git).
+
+### Gates
+
+| Gate | Result |
+| --- | --- |
+| **1. T1** (`stereo_cal`, six quads, P = 8) at `stereo_sky` 0 / 115 / 130 / 150, hw and sw | **30 of 30 frames `tex L 6/6 R 6/6 fb L 6/6 R 6/6`** and `cal_frames=30 cal_complete=30` in all eight runs, 0 `INCOMPLETE`, `replay_discards` 0. The sixth quad (cyan, column 300, `w = kWMax`, landscape key) lands exactly on the model: left 292-307 / right 308-323 at 0 (the ordinary `w = kWMax` shift 7.75), left 291-306 / 290-305 / 288-303 and right 309-324 / 310-325 / 312-327 at 115 / 130 / 150 (`e·8·s` = 9.2 / 10.4 / 12.0). `sky_sets` 6 548-6 564 over the 30-frame runs' ~1 640 frames = 4 per frame (switch to the sky and back on the streamed pass, again on the one replay pass); 0 at `stereo_sky 0` |
+| **2. Sky disparity**, slider 100, fill 1, minimum SAD of a sky-only crop between the eyes' captures (`sky-disparity.py`, unique-minimum check) | **16 of 16 within ±1 px** (table below); L0 crop `10,10,50,30` (no overlays: `u1-disp-*.cfg`), L6 crop `138,2,168,40` (hw from the `u1-t3-*` captures, sw from `u1-disp-*`). A non-sky crop measures the wall's 5.7 px instead, so the tool tells sky from wall |
+| **3. Edge strip**, L0 start view (sky reaches both upper corners), fill 0, `stereo_gaps`, 55 samples (`u1-edge-L0-*.cfg`; rerun after critic round 1 with the second count) | edge-column gap per sample at `stereo_sky` 0 / 115 / 130 / 150: **`edge` (margin `stereo_gap_margin`: 8 / 9 / 10 / 11 columns) 1.0 / 3.0 / 3.0 / 6.0 px; `edge8` (the fixed margin `stereo_k/16 + 2` = 8, the same at every value) 1.0 / 2.0 / 2.0 / 2.0 px** (interior 46 / 82 / 113 / 151: the fill-0 seam beside the sky grows with `s`). **Negative control `stereo_sky_edge 0` at 150: `edge` 87.0, `edge8` 83.0** (the 3 px beyond the 6 px strip over the sky's rows). The margin is therefore not what makes the fix look good or bad: with the fixed margin the widened strips leave 2 px per sample at every value (against 83 without), and the rise of `edge` 3 → 6 is seam gap in columns 8-10 (interior gap grows by the same). The `stereo_sky 0` row equals the M9 fix sky-fix record's 1.0 / 46 exactly |
+| 3b. Edge gate on the L01 film (`u1-edge-film-*.cfg`, fill 0, 802-822 samples) | edge columns avg **5.5 / 1.9 / 4.4 / 6.2** at 0 / 115 / 130 / 150, median 0, p90 1; with the 5-9 samples of 400-1 700 px removed (the same few film moments in every run; they move the mean by ±5 from run to run: the earlier record of this code, "Stage 10 M9 fix", got 1.3 and 3.6) **0.25 / 0.45 / 0.64 / 0.78**; controls `stereo_sky_edge 0` at 130 / 150: 4.6 / 4.5, spike-free 1.22 / 1.09. **The film does not separate the control from the fix** (the film's sky rarely reaches a view edge: 7-13 spikes either way); the L0 row above is the gate. `edge=195 3xx/2` in every run (strips drawn / not drawn, 193 491-195 772), `replay_discards` 0, `w_low` 0 of 7.47-7.48 M, `ring_hw_v` 1 593 |
+| **4. Mono identity** | `stereo_force`, slider 0, `stereo_check 30`, fill 1, `stereo_sky` 0 and 130: L0 / L6 / L20 hw and L0 sw: **36 / 36 / 42 (35 sw) and 36 / 36 / 41 (36 sw) checks, 0 differing pixels** in all eight runs, `sky_sets 0` (P = 0 writes nothing), `direct_check` 100 %. `stereo 0` (mono), L0 / L6 / L20, `stereo_sky` 0 against 130: `direct_check` 50 / 50 / 53 checks, 100 % within 1, max Δ 0 in all six; **`cmdbuf final` word counts identical** (`view_frame_words` 3 956 / 3 464 / 1 348, `view_end_words` 10 / 8 / 8, `present_frame_words` 332, `present_end_words` 10, `draw_words` 292, `readback_words` 0); **the L0 and L6 end-of-run captures are byte-identical** between the two |
+| **5. Sky-bleed control** (`stereo_land_w 16777216`, `stereo_gaps`, fill 1, L0) at `stereo_sky` 0 and 130 | both complete: `stereo_gaps` 0 px (0 of 45 samples), `replay_discards` 0, `discard` 0, `w_low` 0, `edge` 30 187/0 and 30 076/0 (Azahar draws `w = 2^24`; the console is the real control) |
+| **6. No regressions** (T3, slider 100, fill 1, L0 / L6 / L20 hw, L0 sw; `stereo_sky` 0 / 115 / 130 / 150) | `replay_discards 0/0/0/0/0/0` and `w_low=0/N` in all 15 runs, `edge=N/0` as at `stereo_sky 0`, `ring_hw_v` 493 / 403 / 222 (the same at every value), `recs_max` 80 / 75 / 25 of 1 365, **`usage_max` 0.1161 → 0.1172 (L0), 0.1011 → 0.1042 (L6), 0.0365 (L20)**, GX high-water 10 / 9 / 10 (sw 4), `direct_check` 100 %, 0 bad. **`sky_sets` per frame (max):** L0 **20** (5 landscape runs × 4 writes), L6 **52** (13 runs), L20 **0** (no landscape in its start view); fill 0 on the film 44. In total 27 240-27 280 (L0) and 71 032-71 292 (L6) writes over about 1 360 frames |
+| **7. Speed**, bench @60 (`perf-bench.sh`, `RUNS=1`, HUD + Map, profile build, `quiet 1`, slider 100, fill 1) | **59.56-59.66 fps on L0 / L6 / L20 at every value** (table below), the same as the `stereo_sky 0` row of the same session (59.61 / 59.56 / 59.66) and as the M9 fix's (59.60 / 59.66 / 59.61): the added uniform writes are not measurable; `gaps` 0 |
+| **8. OFF build, host tests, warnings** | `build-3ds` `nm … \| grep -ciE 'citro\|C3D_\|a1_c3d'` **0**; host tests (`c3d-host/build.sh`) **2 658 617 checks, 0 failures** (new: `stereo_edge_px_land` at 0 / 99-101 / 115 / 130 / 133 / 134 / 150 / 400 and for every `stereo_sky` 0..400 never narrower than the shift, the six-quad `stereo_cal_expect` at 0 / 115 / 130 / 150 and independent of `stereo_w0`, a picture checked at its own value and failing the sky quad at another, the key's range and default, the preference keeping 130); `build-3ds-c3d` and `build-3ds-c3d-prof` 0 compiler warnings (changed TUs rebuilt), `build-3ds` 0. The host (Docker) build was not run: no `Source_Files/` file changed |
+
+**Disparity (px, minimum SAD with a parabola through its neighbours; designed `2·s·P` = 11.6 at 0 [the old `0.969·P` sky], 13.8 / 15.6 / 18.0):**
+
+| `stereo_sky` | designed | L0 hw | L0 sw | L6 hw | L6 sw |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 11.6 | 11.78 | 11.78 | 11.72 | 11.72 |
+| 115 | 13.8 | 13.92 | 13.86 | 13.91 | 13.85 |
+| 130 | 15.6 | 15.70 | 15.70 | 15.75 | 15.75 |
+| 150 | 18.0 | 17.99 | 17.98 | 17.99 | 17.99 |
+
+(The integer minimum is 12 / 14 / 16 / 18; the captures are whole pixels, so the estimate carries about ±0.2.)
+
+**The bench (HUD + Map @60, slider 100, fill 1, every world frame direct and stereo, `gaps` 0):**
+
+| `stereo_sky` | L0 fps / busy | L6 fps / busy | L20 fps / busy |
+| ---: | ---: | ---: | ---: |
+| 0 | 59.61 / 15.42 | 59.56 / 15.35 | 59.66 / 14.80 |
+| 115 | 59.61 / 15.42 | 59.56 / 15.39 | 59.61 / 14.92 |
+| 130 | 59.64 / 15.34 | 59.56 / 15.37 | 59.66 / 14.88 |
+| 150 | 59.61 / 15.40 | 59.62 / 15.37 | 59.56 / 14.93 |
+
+Busy time differs from `stereo_sky 0` by −0.5 to +0.9 %, inside the noise (`c3d_draw` 5.24 / 5.13 / 3.28 ms and `c3d_stereo` 2.46 / 2.45 / 0.81 ms
+the same at 0 and 130).
+
+### Reading it
+
+- **The design works as specified.** The sky moves exactly `s·P` per eye (the uniform with `w0' = 0` makes the bracket 1 for any `w`),
+  the T1 quad is exact to the pixel, the real captures agree within 0.2 px, and the path costs nothing measurable (a handful of
+  uniform writes per shifted pass; `usage_max` +0.001 to +0.003).
+- **The seam beside the sky grows with `s`** (L0 interior gaps with fill 0: 46 / 82 / 113 / 151 px per sample at 0 / 115 / 130 / 150).
+  With fill 1 (the default) the centre pass covers those pixels with the unshifted sky: the texture seam of up to `s·P` px of the
+  design's "Known consequence"; Azahar cannot judge it, the console does.
+- **A deviation from the gate's wording (3b).** The gate says the film's edge gap should be within 1 px of the M9 fix figure 3.6. The same
+  code gives 1.3 (earlier record) and 5.5 (this session's `stereo_sky 0`) on the same film: a few single samples of 400-1 700 px decide
+  the mean, so the figure is not a threshold. I judged the edge gate by (a) the spike-free mean and median / p90, (b) the L0 start-view
+  runs, whose control (`stereo_sky_edge 0`) shows the strip clearly (87 px against 6). Both are recorded above; the choice of reference is
+  the reviewer's to overrule.
+- **`stereo_gaps`' edge margin** is `stereo_gap_margin`: `stereo_k/16 + 2` (8 at the default; the old form for every `stereo_k`) up to
+  `stereo_sky` 100, the sky's strip width + 2 above (10 / 11 at 130 / 150). The gaps line also prints `edge8`, the count over the fixed 8
+  columns, so a comparison across values is not confounded by the margin (critic round 1, minor 1; the table above has both).
+- **`sky_sets` counts writes** (`C3D_FVUnifSet` calls), not changes the GPU sees; the end-of-pass restores are kept as defence.
+- **Replay and the uniform:** nothing differs on the software backend (`gxq_budget 3` holds, GX high-water 4).
+
+### Left for the console
+
+`NEXT-SPRINT.md` "U1 console check": the comparison 0 / 115 / 130 / 150 by eye (comfort, the seam beside the sky, whether the sky reads
+behind the farthest walls), the two controls (`stereo_land_w 16777216` expecting the magenta sky; `stereo_sky_edge 0` at 150 expecting an edge
+strip), T1 at 130 (the first hardware run of `w0' = 0` in the uniform, **UNVERIFIED**), the bench @60 with `quiet 1` and `gpu_ms view`.
+The user picks the final default after it (130 is the working default; 150 is the comfort ceiling).
+
+## Boot time, UX1 (U3; spec 2026-11-21, branch `3ds-ux1`)
+
+Research: `docs/3ds/research/UX1-R3-boot.md` (call counts from an instrumented Azahar build, scaled with constants fitted to the
+console log `build-3ds/hw/cia-0.1.0-beta1/log.txt`: a path operation ~8 ms, a 1 KB read ~1.7 ms, a seek ~0.2 ms). User
+decisions 2026-11-21: **keep the intro screen**; the goal, **the menu in under 10 s on the console**, is measured to
+`initialize_application()` done (the intro skipped by a button); build A, B, C, then D and E; F (TTF cache) only after a
+console run. Accepted: B no longer finds a plugin nested inside another plugin's folder.
+
+| # | Change (engine edit, fenced `#ifdef A1_PLATFORM_3DS`) | Patch | Console model saving |
+| --- | --- | --- | ---: |
+| A | `Files/resource_manager.cpp` `res_file_t::read_map()`: the header check in 64 bits (the `uint32` sum wraps for `Shapes.shpA`, a wad, whose bytes 12-15 are `0xFFFFFFFF`; the map walk then reads garbage, 830 reads + 1 659 seeks, four times per boot) | 58 | 3.3 s (+1.6 s per return to the menu) |
+| B | `XML/Plugins.cpp` `ParseDirectory()`: no recursion below a folder that holds `Plugin.xml`, no modification-time stat (`Files/FileHandler.cpp/.h` `ReadDirectory(vec, want_dates)`) | 59 | 2.2-2.5 s |
+| C | `Sound/SoundFile.cpp`: a sound definition's headers read on first use (`M2SoundFile::GetSoundDefinition`), not all 2 x 487 at every `Open` (twice at boot) | 60 | 2.0 s (+1.0 s per return) |
+| D | `Files/resource_manager.cpp` `read_map()`: a real resource map (`Map.sceA`, 210 refs) read in one block and parsed from memory | 58 | 0.45 s (+0.45 s per return) |
+| E | `Files/resource_manager.cpp` `open_res_file()`: on the 3DS the plain name first; the `.rsrc` / `.resources` / `/..namedfork/rsrc` variants only if it does not open. Saves only on files that are resource files under their plain name (MacBinary `Map.sceA`, `Images.imgA`, M1's files); a wad such as `Shapes.shpA` still tries the sidecars | 58 | 0.1-0.35 s |
+
+*Gates:* measured before and after: Azahar with the existing boot marks (`PATCHES.md` 41; Azahar's SD model differs from the
+console's: the steps that moved show which change acted, the per-change call counts are R3's, from its instrumented prototype),
+then **the console decides** (one CIA or 3dslink boot with the
+marks): a change is kept only if it saves **>= 0.3 s on the console** and changes nothing visible; the marks stay. Behaviour checks:
+the plugin list is unchanged (6 plugins with the M2 card), a Load Test run (`--load-test`) loads levels and plays sounds with no
+error, the menu/game/menu round trip works, M1 and Infinity boot to the menu. ppcheck on every changed TU; 0 warnings; the OFF
+build's `nm` rule.
+
+*Console runbook:* `NEXT-SPRINT.md` "U3 console check".
+
+### Boot time, UX1 — Azahar results (non-authoritative, 2026-11-22)
+
+Before: a build of the U2 tree before any U3 edit (log `build-3ds/hw/ux1-azahar/before-u2-m2.log`; its "sounds file opened"
+step, 457 ms, is the old eager load); after: `build-3ds-u3` (A-E; `after-u3-m2.log`). Marathon 2, software build,
+`--screens --timeout 60`, no input (the intro screen waits). The other runs' logs are beside them (Load Test, Infinity, M1:
+`u2-*` before, `u3-*` after). Note (critic round 1): `build-3ds-u2` was later relinked from the tree with U3 in it; the frozen
+reference for the console is `build-3ds/hw/ux1-ref/alephone-u2-4d5dc0108.3dsx` (built from a clean worktree of `4d5dc0108`;
+`nm -C` shows no `ReadDirectory(..., bool)`). Azahar's SD model is not the console's (a path operation ~25 ms there, ~8 ms on the console; a
+1 KB read 0.45 against 1.7 ms): the figures show which steps moved, the console decides how much.
+
+| Step (boot marks) | Before (ms) | After (ms) | Change | Attributed to (inferred from the step) |
+| --- | ---: | ---: | --- | --- |
+| base MML loaded -> fonts and plugins | 10 608 | 1 802 | -8.8 s | B (E a little) |
+| sound: sounds file opened | 457 | 70 | -0.39 s | C |
+| terminals, shape handler | 846 | 204 | -0.64 s | A |
+| fades, images | 168 | 112 | -0.06 s | E |
+| environment: map file | 269 | 90 | -0.18 s | D, E |
+| environment: shapes file | 861 | 225 | -0.64 s | A |
+| environment: sounds file | 468 | 66 | -0.40 s | C |
+| dialogs (theme), directories, base MML, ... | | | within 10 ms | (untouched) |
+| **`initialize_application()` done** | **19 726** | **8 526** | **-11.2 s** | |
+| time to main menu (intro not skipped) | 28 768 | 17 570 | -11.2 s | |
+
+Infinity: `initialize_application()` done 22 374 -> 10 916 ms; Marathon 1: 22 186 -> 11 020 ms (both with the Load Test).
+
+Behaviour checks (all pass):
+- **Plugins:** Preferences > Plugins pixel-identical between the two builds (6 plugins, same states).
+- **Sounds (C):** the Load Test (`--load-test`, `15-load-test.txt`): level 0 and level 1 load, both saves, sounds play, 0 audio
+  underruns; "monster sounds" 471 ms against 436 ms (the headers now read at first use: +35 ms on the first level, against
+  -0.8 s at boot). Infinity and Marathon 1 the same (84.7 / 98.2 ms against 80.8 / 95.9 ms).
+- **Map/resources (D, E):** Infinity and M1 boot, load levels and show their menus; no error in the logs (the only matches are
+  Azahar's 62 `VK_ERROR_FEATURE_NOT_PRESENT` warnings, the same in both builds).
+- The menu/game/menu round trip and the demo (`31-bottom-menu-flows.txt` on `build-3ds-u3`).
+- 0 warnings; OFF build `nm | grep -ciE 'citro|C3D_|a1_c3d'` = 0.
+
+Not separated in Azahar: E's share (its failed opens are spread over several steps, among them "environment: map file", where D
+is judged too; the console run decides whether E alone clears the 0.3 s bar, `NEXT-SPRINT.md` "U3 console check").
+After critic round 1, B's root rule (a `Plugin.xml` directly in `Plugins/` hides nothing): the Plugins list is still
+pixel-identical to the reference's.
+
+## Marathon 1: the Lua HUD's cost (spike, Azahar — non-authoritative, 2026-11-30)
+
+Upstream has no C++ HUD for Marathon 1 (`HUD_Class::update_everything` skips everything for M1 shapes, commit
+`4447afdb6`, 2015). M1's only HUD is the scenario's Lua plugin "Default HUD" (`Default_HUD_M1.lua`), and a Lua HUD
+forces Classic and software rendering (`PATCHES.md` 37). A throwaway profile build (branch `m1-luahud-spike`, deleted
+after the runs) added a `hud` scope around `Lua_DrawHUD` and per-primitive zones in `HUDRenderer_Lua.cpp`.
+GPU profile build, Framerate Target 60, `RUNS=1`, **`AUDIO=1`** (see the music note below). Raw files:
+`build/perf/spike-*.txt`.
+
+| Configuration | L0 fps | L6 fps | L20 fps | Notes |
+| --- | --- | --- | --- | --- |
+| M2, C++ HUD, HUD + Map | 59.71 | 59.66 | 59.61 | `hud` 0.07 ms, `bottom` 2.42-2.72 ms |
+| M2, C++ HUD, Classic | 44.67 | 52.36 | 52.93 | `hud` 0.51-0.61 ms (software view) |
+| M1, Lua HUD off (no HUD) | 59.81 | 59.76 | 59.86 | GPU direct, `bottom` 1.84-1.99 ms |
+| M1, Lua HUD (as shipped) | 4.10 | 4.34 | 4.11 | frame 230-244 ms |
+
+The M1 Lua HUD frame, per zone (ms per frame, L0 / L6 / L20):
+
+| Zone | L0 | L6 | L20 | What |
+| --- | --- | --- | --- | --- |
+| `lua_image` | 157.41 | 157.41 | 157.41 | `Image_Blitter` alpha blits, mostly the PICT 128 panel in four crops |
+| `lua_rect` | 30.37 | 30.37 | 30.38 | `fill_rect` / `frame_rect`: fill `m_surface`, then alpha-blit it |
+| `lua_shape` | 29.25 | 17.86 | 29.25 | `Shape_Blitter` (the scaled copy is cached; the cost is the blit) |
+| `lua_text` | 4.74 | 0.95 | 4.74 | a new surface per string, then three blits |
+| `lua_clear` | 2.06 | 2.06 | 2.06 | the 640x480 `m_surface` cleared every frame |
+| `hud` (the script and glue) | 3.24 | 3.60 | 3.22 | the Lua 5.2 interpreter |
+
+Reading it: Marathon 1 itself runs like M2. The HUD's software drawing path costs ~220 ms per frame, because desktop
+builds draw Lua HUDs with OpenGL, which the 3DS doesn't have. The script alone (~3.2 ms, about 50 times M2's C++ HUD)
+would fit in a frame. In Azahar the audio thread runs on the main core (`audio` ~99 ms per frame here, ~0.4 s per
+second), which may inflate every zone by up to ~40 %; on the console it runs on core 1. **Decision (user,
+2026-11-30): a native C++ M1 HUD** (`M1_HUD.md`).
+
+**Music, no sound device:** without `dspfirm.cdc` (`--no-dspfirm`, the bench's default), `Music::Idle()` reopens the
+level track every frame, because `OpenALManager::PlayMusic` returns nothing while audio is inactive (323 opens of
+`07.ogg` in ~322 frames). That drops M1 to 2.4-2.9 fps even without a HUD. The same M2 runs opened their track only once (why M2
+escapes is not yet understood). **Fixed 2026-12-23** (`PATCHES.md` 66, below); builds before it need `AUDIO=1` for M1.
+
+## Marathon 1: the native HUD (Azahar — non-authoritative, 2026-11-30)
+
+The C++ M1 HUD (`docs/3ds/M1_HUD.md`, `PATCHES.md` 61-65) replaces the stock Lua "Default HUD" (section above). M1 HUD + Map
+@60, sound on, `build-3ds-c3d-prof`, 1 run per level (`build/perf/m1hud-p2-hudmap.txt`): **59.81 / 59.86 / 59.76 fps** on
+L0 / L6 / L20, busy 14.84 / 14.14 / 14.90 ms, `hud` 0.07 ms, `bottom` 2.27-2.40 ms: the same as M1 with no HUD at all
+(`spike-m1-nohud-audio.txt`, 59.76-59.86 fps). The Lua HUD's ~220 ms per frame is gone. A Classic preference gives the same
+(patch 64). M2 HUD + Map @60 unchanged (`m1hud-p1-m2-hudmap.txt` against `spike-m2-hudmap.txt`, busy within 1.1 %).
+
+## Marathon 1: music without a sound device (patch 66, Azahar — non-authoritative, 2026-12-23)
+
+M1 L0, HUD + Map @60, `build-3ds-c3d-prof`, 1 run each, settle 4 s, measure 8 s (`build/perf/music66-*.txt`):
+
+| Build, sound | fps | frame (ms) | `other` (ms) | `audio` (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| before, no DSP firmware | 2.48 | 402.45 | 387.55 | 0.00 |
+| after, no DSP firmware | **59.74** | 16.74 | 0.67 | 0.00 |
+| after, sound on | 59.74 | 16.74 | 0.67 | 6.77 |
+
+With sound on nothing changes: `audio` was 6.79 ms on L0 before (`m1hud-p2-hudmap.txt`).
+
+## The stats hitch in shipping builds (New 3DS, 2026-12-23)
+
+Found in the M1 console check (the user: "not as smooth as Marathon 2"; part of that was M1's fresh preferences at the 30 fps
+default). The once-a-second `[c3d]` stats printers (`stats_tick()` in `back/context.cpp` and `front/frame.cpp`; "Stutter
+follow-up" above) were on by default, and since `24e827ede` a release build uses the GPU renderer by default, so every player got
+one long frame a second, in Marathon 2 too: the card's log of the installed CIA (`0.1.0-beta1`) has the lines, with mostly 55-57
+presents a second. **Fix:** without a `debug-c3d` file `quiet` is 1 (`load_config()`, `back/context.cpp`); the final stats stay.
+A file keeps the default 0, so the test configs and their log checks are unchanged. Port code only, no `PATCHES.md` entry.
+
+M1 L0, HUD + Map @60, slider 0, `build-3ds-c3d-prof` at `e96e31656` over 3dslink, one run each; the only intended difference is
+`quiet` (`m9-bench-s0.cfg` holds the preference's own settings plus `quiet 1`):
+
+| Run | fps | frame (ms) | `present` (ms) | longest frame per 1 s window | BENCH `max` |
+| --- | ---: | ---: | ---: | --- | ---: |
+| no file (stats on) | 56.91 | 17.57 | 0.86 | about 53-71 ms | 71.24 |
+| `quiet 1` | 60.58 | 16.51 | 0.13 | about 17-22 ms | 22.13 |
+
+M2's console figure for the same spot is 60.54 fps with `quiet 1` ("Stage 10 M9", bench s0). **Azahar — non-authoritative**
+(fixed build, M1 L0, 8 s): no file: 0 stats lines, 7 final lines, 698 / 698 frames direct, 59.86 fps; `m6-bench-direct.cfg`: 47
+stats lines, 59.86 fps (Azahar does not show the hitch). Host tests: 2 658 695 checks, 0 failures; three builds, 0 warnings.
+
+## Marathon 1: the native HUD — console (New 3DS, 2026-12-23)
+
+HUD + Map @60, slider 0, sound on with level music, `build-3ds-c3d-prof` over 3dslink, 20 s, one run per level. L0: `e96e31656` with
+`m9-bench-s0.cfg` (`quiet 1`); L6 and L20: `7b5a7b205` without a `debug-c3d` file, as a player has it (0 stats lines). `gaps` 0.
+
+| Level | fps | frame | max | busy | `hud` | `bottom` | `c3d_draw` | `audio` | music decoding |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| L0 | 60.58 | 16.51 | 22.13 | 12.77 | 0.06 | 1.70 | 1.13 | 4.89 | 6.2 % of real time (`07.ogg`) |
+| L6 | 60.53 | 16.52 | 24.15 | 13.25 | 0.06 | 1.81 | 0.80 | 5.08 | 6.6 % (`01.ogg`) |
+| L20 | 60.59 | 16.51 | 23.77 | 12.93 | 0.06 | 1.74 | 0.85 | 4.92 | 6.2 % (`08.ogg`) |
+
+The same as M2 (60.5 fps, busy 13.1-13.4 ms, "Stage 10 M9"). The goal (>= 55 fps, `hud` <= 0.5 ms) is met. Audio callback: about
+28 % average load, 0 over budget, 0 underruns; the longest music request is 10.0 ms of the 31.29 ms buffer. busy = frame - idle,
+so it includes the wait for the display (`c3d_vblank`, 7.5-8.0 ms).

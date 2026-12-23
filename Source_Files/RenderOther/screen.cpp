@@ -114,6 +114,11 @@ static bitmap_definition_buffer software_render_dest;
 // Lua HUD starts: Lua HUDs need 640x480 and get Classic).
 static a1_3ds::BottomMode bottom_mode()
 {
+	// PATCHES.md 64 (docs/3ds/M1_HUD.md): Marathon 1's native HUD exists only as the bottom-screen
+	// strip, so M1 without a Lua HUD gets HUD + Map even when the preference is Classic.
+	extern bool shapes_file_is_m1();
+	if (shapes_file_is_m1() && !LuaHUDRunning())
+		return a1_3ds::BottomHudMap;
 	if (graphics_preferences->bottom_screen == a1_3ds::BottomClassic || LuaHUDRunning())
 		return a1_3ds::BottomClassic;
 	return a1_3ds::BottomHudMap;

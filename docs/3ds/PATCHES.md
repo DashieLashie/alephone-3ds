@@ -75,6 +75,12 @@ reserved there for the engine hooks of M6 and M8, and are now used).
 | 48 | `Source_Files/Misc/preferences.cpp`, `preferences.h` (`A1_RENDER_C3D=ON` builds only) | stage 10 M8: the Renderer preference (Software / GPU (experimental)) | none |
 | 49 | `ports/3ds/source/video_3ds.cpp`, `a1_3ds_platform.cpp`, `profile_3ds.cpp`, `include/a1_3ds_profile.h`, `CMakeLists.txt`, `render_c3d/` (new port files, no upstream edit; `A1_RENDER_C3D=ON` builds only) | stage 10 P1: citro3d owns the top screen, GPU present | none (the CPU present stays as `debug-c3d` `present cpu` and in the default build) |
 | 56 | `Source_Files/Misc/preferences.cpp` | Brightness removed: no dialog entry, the level pinned to the default | **Brightness** (the console's backlight replaces it) |
+| 57 | `Source_Files/Misc/interface.cpp`, `RenderOther/images.cpp`, `shell.cpp` | UX1 U2: the bottom-screen main menu's hooks (repaint bracket, no top highlight or badge, the cleaned picture, the menu's choice event) | the main menu's buttons and the Aleph One badge on the top screen (M2, Infinity, M1; other scenarios unchanged) |
+| 58 | `Source_Files/Files/resource_manager.cpp` | UX1 U3 A, D, E: the resource header check in 64 bits; a resource map read in one block; the plain file name tried first | none |
+| 59 | `Source_Files/XML/Plugins.cpp`, `Files/FileHandler.cpp`, `FileHandler.h` | UX1 U3 B: the plugin scan does not search below a plugin's own folder and reads no modification times | a plugin nested inside another plugin's folder is not found |
+| 60 | `Source_Files/Sound/SoundFile.cpp` | UX1 U3 C: a sound definition's headers read on first use, not all at every open | none |
+| 66 | `Source_Files/Sound/Music.cpp`, `OpenALManager.h` | level music is not reopened on every frame without an audio device | none |
+| 67 | `Source_Files/Misc/preferences.cpp` | Framerate Target defaults to 60 with the GPU build on a New 3DS | none |
 
 The complete list of stubs and lost functionality, including items not tied
 to a source patch (libsndfile codecs, Lua/newlib behaviour), is the table in
@@ -1191,3 +1197,132 @@ stderr 0); `-fsyntax-only` exit 0, 0 diagnostics.
 `scmode_gamma="0"` on the card the game boots, the file reads `scmode_gamma="2"` afterwards, and the Graphics dialog opens
 on Framerate Target with no Brightness row.
 
+## UX1 U2: the bottom-screen main menu (57)
+
+Added 2026-11-21 on branch `3ds-ux1` (UX1, user decisions 2026-11-21: style B; `docs/3ds/MENU.md`,
+`docs/3ds/research/UX1-R2-menu.md`). For Marathon 2, Infinity and Marathon 1 the main menu's buttons move to the bottom
+screen (port code: `ports/3ds/source/menu_3ds.cpp`); the top screen keeps the scenario's picture without them. Every hook
+asks the port first and does nothing for any other scenario (`a1_3ds::main_menu_custom()` false).
+
+57. **Four hooks, all fenced `#ifdef A1_PLATFORM_3DS`.**
+    - `Misc/interface.cpp` `update_interface_display()`: at `_display_main_menu`, `a1_3ds::menu_frame_begin()` before
+      `draw_intro_screen()` and `a1_3ds::menu_frame_end()` after it. The present between them keeps the bottom screen
+      (`MainScreenUpdateRects` calls `bottom_game(false)`, which the port then ignores); `_end` takes the bottom screen and
+      draws the menu when it changed. Every other present (dialogs, credits, chapters, the demo's fades) is outside the bracket
+      and gives the bottom screen back to the legend as before.
+    - `Misc/interface.cpp` `draw_button()` and `draw_powered_by_aleph_one()`: return at once when `main_menu_custom()`. The
+      top screen then shows no pressed button and no badge, from every caller (the 30 Hz repaint, the highlight moves, the
+      click loop, `display_main_menu`).
+    - `RenderOther/images.cpp` `draw_full_screen_pict_resource_from_images()`: for `MAIN_MENU_BASE`, the port's cleaned
+      picture (`a1_3ds::menu_top_picture()`, made once and cached) is drawn with `draw_picture_surface()` instead of the
+      Images file's PICT (or M1's composite). It also spares the 30 Hz repaint the decode of the 32-bit PICT.
+    - `shell.cpp` `process_event()`: `if (a1_3ds::menu_event(event)) return;` first. The port posts a registered SDL user
+      event for a choice (A or a tap, seen in SDL's event filter, where starting a game must not happen); here, in the engine's
+      event loop, it calls `do_menu_item_command(mInterface, item, false)` if the state is still `_display_main_menu` and the
+      item is enabled.
+    The port's cursor replaces the engine's highlight (style B is a grid; the engine's highlight is linear): while the menu
+    holds the bottom screen, `input_3ds.cpp`'s event filter takes D-Pad and A away from the engine.
+
+**Non-3DS check** (2026-11-21, `ppcheck.sh "<the three files>" "<the three files>"`, both volumes): `interface.cpp`
+IDENTICAL, `shell.cpp` IDENTICAL, `images.cpp` **DIFFER: 6 lines, 0 with numbers normalised** (only `__LINE__` shifts;
+110 985 and 104 647 preprocessed lines, stderr 0); `-fsyntax-only` exit 0, 0 diagnostics in all six.
+
+## UX1 U3: boot time (58, 59, 60)
+
+Added 2026-11-22 on branch `3ds-ux1` (UX1, user decisions 2026-11-21; research `docs/3ds/research/UX1-R3-boot.md`; spec and
+measurements `PERF.md` "Boot time, UX1"). The console boot is bound by SD-card latency (a path operation ~8 ms, a 1 KB read
+~1.7 ms, a seek ~0.2 ms): each change removes file-system calls; none changes what is loaded.
+
+58. **`Files/resource_manager.cpp`.**
+    - *A,* `res_file_t::read_map()`: the header check `data_offset + data_size > file_size || map_offset + map_size > file_size`
+      is computed in 64 bits. In 32 bits it wraps for `Shapes.shpA` (a wad, not a resource file: its bytes 12-15, read as
+      `map_size`, are `0xFFFFFFFF`), the check passes, and the reference walk reads garbage (830 reads, 1 659 seeks) until
+      an offset leaves the file and the map is refused anyway. The Shapes file is opened as a resource file four times per
+      boot (twice per `open_shapes_file()`, which runs twice) and twice per return to the menu. Same result (`false`) for every
+      file that was refused before; real resource files never overflow.
+    - *D,* a new static `read_map_block()`: after the header check the whole map (`map_size` bytes, at most 1 MiB) is read
+      once and the type and reference lists are parsed from memory, with the same arithmetic and checks as the streaming
+      code; a list outside the block falls back to the streaming code (`types` cleared first). `Map.sceA`'s 210 references
+      were 2 reads and 4 seeks each.
+    - *E,* `open_res_file()`: the plain name is tried first and returned if it opens as a resource file; then `.rsrc` and
+      `.resources` as before, and `/..namedfork/rsrc` (the plain name is not tried twice). Different from upstream only when
+      both a sidecar and the plain file are valid resource files (then the plain one wins), which no 3DS layout has.
+59. **`XML/Plugins.cpp` `PluginLoader::ParseDirectory()`, `Files/FileHandler.cpp/.h` `ReadDirectory(vec, want_dates)`.**
+    `ParseDirectory` lists without modification times (`want_dates false`: no `last_write_time` stat per entry) and does not
+    recurse into the sub-folders of a folder that holds `Plugin.xml` (the plugin's own resources: 280 of the 381 stats of a
+    boot with the M2 card's plugins), except at the root (a `Plugins` folder itself; a static depth count, main thread only,
+    added after critic round 1: a `Plugin.xml` directly in `Plugins/` must not hide the plugin folders beside it). `.zip`
+    files in it are still searched. **Lost:** a plugin inside another plugin's folder.
+    `ReadDirectory`'s default (`want_dates true`) keeps every other caller as upstream.
+60. **`Sound/SoundFile.cpp`.** `M2SoundFile::Open()` no longer loads every definition's headers (2 sources x 487 sounds, a seek
+    and a 64-byte read each, about 1 s on the console, twice at boot and once per return to the menu);
+    `M2SoundFile::GetSoundDefinition()`, the only way to a definition, loads them when `sounds.size()` differs from
+    `permutations` (an empty definition counts as loaded; a failed load leaves none and is tried again). `SoundDefinition::Load`
+    resizes, so a second load is harmless. Every caller is on the main thread (the audio threads get finished `SoundData`).
+    Known (critic round 1, accepted): a definition whose load fails (a damaged Sounds file) is read again at each
+    `GetSoundDefinition`, a seek and a read each time; and `GetSoundHeader` indexes its empty `sounds` as upstream already did
+    after a failed eager load. Intact files load once.
+
+**Non-3DS check** (2026-11-22, `ppcheck.sh "resource_manager.cpp FileHandler.cpp FileHandler.h SoundFile.cpp Plugins.cpp"
+"resource_manager.cpp FileHandler.cpp SoundFile.cpp Plugins.cpp"`, both volumes): `FileHandler.cpp` and `SoundFile.cpp`
+IDENTICAL; `resource_manager.cpp` **DIFFER: 30 lines, 0 with numbers normalised**; `Plugins.cpp` **DIFFER: 2 lines, 0 with
+numbers normalised** (only `__LINE__` shifts); `-fsyntax-only` exit 0, 0 diagnostics in all eight.
+
+## Marathon 1: the native HUD (61-65)
+
+Added 2026-11-30 on branch `3ds-m1` (design and gates: `docs/3ds/M1_HUD.md`; user decision 2026-11-30: a C++ HUD instead of
+the scenario's Lua "Default HUD", which costs ~220 ms per frame on the 3DS, `PERF.md` "Marathon 1: the Lua HUD's cost").
+The drawing is port code, `ports/3ds/source/hud_m1_3ds.cpp` (header `ports/3ds/include/a1_3ds_m1_hud.h`); each hook only
+calls it, and only when `shapes_file_is_m1()`: Marathon 2 and Infinity take upstream's paths.
+
+61. **`RenderOther/HUDRenderer.h`, `HUDRenderer.cpp`.** The header includes `a1_3ds_m1_hud.h` and declares
+    `friend struct a1_3ds::M1Hud` in `HUD_Class` (it uses the protected drawing helpers and the inventory, weapon and ammo
+    updates). `HUD_Class::update_everything`: for M1 shapes, where upstream draws nothing, `a1_3ds::m1_hud_update(*this,
+    time_elapsed)` (sets `ForceUpdate` when it drew).
+62. **`RenderOther/game_window.cpp` `draw_panels()`.** For M1 (and no Lua texture palette): `a1_3ds::m1_draw_panel()` blits
+    PICT 128, M1's full 640x480 panel, over `HUD_Buffer`, then the same `update_everything(NONE)` / `RequestDrawingHUD()`
+    tail as upstream, and returns. M2's PICT 1700 path is untouched.
+63. **`Lua/lua_hud_script.cpp` `LoadHUDLua()`.** The plugin `find_hud_lua()` returns is dropped when
+    `a1_3ds::m1_is_stock_hud_lua(name, hud_lua)`: M1 shapes, plugin "Default HUD", script `Default_HUD_M1.lua`. The
+    plugin's MML (`FOV.mml`) still loads (`load_mmls`, separate). Any other Lua HUD, or this one with M2 shapes, runs as
+    upstream. With no Lua HUD running, `LuaHUDRunning()` is false and the C++ HUD path (61, 62) runs.
+64. **`RenderOther/screen.cpp` `bottom_mode()`** (patch 37's function, inside its fence). M1 shapes with no Lua HUD
+    running: `BottomHudMap` even when the Bottom Screen preference is Classic. M1's native HUD exists only as the
+    bottom-screen strip (`bottom_3ds.cpp` `draw_m1_strip()`, layout `a1_3ds_m1_hud_layout.h`); a faithful Classic frame
+    may come later (user decision 2026-11-30). Non-3DS check (2026-11-30, `ppcheck.sh screen.cpp screen.cpp`):
+    **DIFFER: 14 / 12 lines, 0 with numbers normalised** (only `__LINE__` shifts), `-fsyntax-only` 0 diagnostics.
+65. **`RenderOther/motion_sensor.cpp` `reset_motion_sensor()`.** For M1, `a1_3ds::m1_motion_sensor_shapes()` replaces
+    the sensor's shape descriptors (mount, virgin mount, alien, friend, enemy) with M1's (21, 22, 23, 29, 46):
+    `initialize_motion_sensor` runs at boot (`initialize_marathon`), before the shapes file is open, with M2's. It checks
+    first that M1's mounts are 123x123 (the software sensor writes blips into the mount bitmap and its size `assert`s are
+    compiled out under `NDEBUG`); if not, it leaves the descriptors alone and the M1 HUD draws no sensor.
+
+**Non-3DS check** (2026-11-30, `ppcheck.sh "HUDRenderer.h HUDRenderer.cpp game_window.cpp lua_hud_script.cpp
+motion_sensor.cpp" "HUDRenderer.cpp game_window.cpp lua_hud_script.cpp motion_sensor.cpp HUDRenderer_SW.cpp"`, both
+volumes): `HUDRenderer.cpp`, `game_window.cpp`, `motion_sensor.cpp`, `HUDRenderer_SW.cpp` IDENTICAL; `lua_hud_script.cpp`
+**DIFFER: 12 lines, 0 with numbers normalised** (only `__LINE__` shifts); `-fsyntax-only` exit 0, 0 diagnostics in all ten.
+
+## Level music without an audio device (66)
+
+Added 2026-12-23 on branch `3ds-m1`.
+
+66. **`Sound/Music.cpp` `Music::Idle()`, `Sound/OpenALManager.h`.** With no audio device (no `dspfirm.cdc`) `PlayMusic()` returns
+    nothing, so the level slot never counts as playing and `LoadLevelMusic()` opened the track again on every frame (~385 ms in
+    Azahar). It affects a scenario with level music: Marathon 1. The load now also needs the new accessor
+    `OpenALManager::IsProcessingAudio()` (`process_audio_active`), asked on every call, so the music starts if audio starts later.
+    Fades and the other slots are untouched. Figures: `PERF.md` "Marathon 1: music without a sound device".
+
+**Non-3DS check** (2026-12-23, `ppcheck.sh "Music.cpp OpenALManager.h" "Music.cpp OpenALManager.cpp SoundManager.cpp"`, both
+volumes): all IDENTICAL; `-fsyntax-only` exit 0, 0 diagnostics in all six.
+
+## Framerate Target 60 by default (67)
+
+Added 2026-12-23 on branch `3ds-m1` (user decision, after M1's fresh preferences felt slow at 30).
+
+67. **`Misc/preferences.cpp` `default_graphics_preferences()`.** With `A1_RENDER_C3D` and `a1_3ds::is_new_3ds()` (new; read once in
+    `boot_begin()`), `fps_target` starts at 60, which the GPU renderer holds on the console (`PERF.md`, M1 and M2 at 60.5 fps). The
+    software build and an Old 3DS (no hardware to test on) keep upstream's 30. Saved preferences are not touched.
+
+**Azahar** (2026-12-23), `fps_target` in the written preferences: GPU build, New 3DS, fresh: 60; the same with a saved 30: 30;
+software build, New 3DS, fresh: 30; GPU build, Old 3DS mode, fresh: 30. **Non-3DS check** (`ppcheck.sh preferences.cpp
+preferences.cpp`): **DIFFER: 20 lines, 0 with numbers normalised** (only `__LINE__` shifts), `-fsyntax-only` 0 diagnostics.

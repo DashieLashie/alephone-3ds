@@ -265,6 +265,13 @@ void reset_motion_sensor(
 	motion_sensor_player_index= player_index;
 	ticks_since_last_update= ticks_since_last_rescan= 0;
 
+#ifdef A1_PLATFORM_3DS
+	// PATCHES.md 65 (docs/3ds/M1_HUD.md): initialize_motion_sensor ran at boot, before the shapes
+	// file was open, with M2's shapes; the native M1 HUD needs M1's.
+	if (shapes_file_is_m1())
+		a1_3ds::m1_motion_sensor_shapes(mount_shape, virgin_mount_shapes, alien_shapes, friendly_shapes, enemy_shapes);
+#endif
+
 	if (!shapes_file_is_m1())
 	{
 		get_shape_bitmap_and_shading_table(mount_shape, &mount, (void **) NULL, NONE);

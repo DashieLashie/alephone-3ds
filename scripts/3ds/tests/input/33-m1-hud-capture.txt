@@ -1,0 +1,18 @@
+# Marathon 1 HUD (docs/3ds/M1_HUD.md): the engine's 640x480 surfaces at a level's start, for the
+# Lua HUD reference (phase 0) and the native HUD's diff (gate 1). Run with --perf LEVEL (debug-perf
+# starts the level; the profiler quits by itself) and M1 selected in scenario.txt. No input after
+# the chapter screen: the player stands at the level's start, full shield and oxygen.
+# surface-*-hud.bmp is HUD_Buffer, surface-*-main.bmp the main surface. Two captures 1 s apart:
+# the blinker is on in one of them (ticks % 60 < 30).
+wait 1000
+tap A                  # BEGIN NEW GAME
+wait 3000
+tap A                  # past the chapter screen, if the level has one
+wait 3000
+tap A                  # one more: with --no-dspfirm the first A only dismisses the no-sound notice
+wait 6000
+surfaces m1-a
+screens m1-a
+wait 1000
+surfaces m1-b
+screens m1-b

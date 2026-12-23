@@ -876,7 +876,11 @@ void FileSpecifier::canonicalize_path(void)
 }
 
 // Read directory contents
+#ifdef A1_PLATFORM_3DS
+bool FileSpecifier::ReadDirectory(vector<dir_entry> &vec, bool want_dates)
+#else
 bool FileSpecifier::ReadDirectory(vector<dir_entry> &vec)
+#endif
 {
 	vec.clear();
 	
@@ -896,7 +900,11 @@ bool FileSpecifier::ReadDirectory(vector<dir_entry> &vec)
 		if (!is_dir && basename.native()[0] == '.')
 			continue; // skip dot-prefixed regular files
 		
+#ifdef A1_PLATFORM_3DS
+		vec.emplace_back(path_to_utf8(basename), is_dir, want_dates ? fs::last_write_time(entry.path(), ignored_ec) : TimeType(0));
+#else
 		vec.emplace_back(path_to_utf8(basename), is_dir, fs::last_write_time(entry.path(), ignored_ec));
+#endif
 	} 
 	
 	err = to_posix_code_or_unknown(ec);

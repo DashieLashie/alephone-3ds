@@ -781,6 +781,9 @@ Logs and captures were in the session scratchpad, not kept.
   decoding costs on the console (M2 plays music only in menus); (4) a console session. The old formats (`.appl`
   resources, `.scen`, `.shps`, `.sndz`) loaded without a message.
 
+**Update 2026-12-02:** items (1) and (2) are done on branch `3ds-m1`: a native C++ M1 HUD replaces the stock Lua one and
+draws in HUD + Map (`M1_HUD.md`). Items (3) and (4) are the "M1 HUD console check" at the end of this file: **done 2026-12-23**.
+
 ## Stage 2 runbook (with the user and the console)
 1. **Questions first** (no console needed): the two map-zoom choices (A.3). Items 8
    and 13 are decided (rate to 32728; the report deferred). Items 9-11 stay deferred
@@ -2142,3 +2145,165 @@ lines beside the M9 rows.
 **End:** ftpd: delete `/3ds/alephone/debug-c3d`, `/3ds/alephone/debug-perf`, the Terminal Test plugin and any `screen-c3d-*` files.
 **Record** in `PERF.md` "Stage 10 M9 fix — console": step 1's reading (it decides the sky fix: ask the user before building it), step
 2's look, step 3's figures, F/G/H/J as M9's runbook says; tag `port-stage10-M9b` only when both defects are fixed and the console agrees.
+
+## Pending console checks: start from `KICKOFF_CONSOLE_UX1.md`
+
+As of 2026-11-30 the open console checks are U1, U2, U3 (below), the rest of "M9 fix console check", "M8 console check" and
+"M6b console check". `docs/3ds/KICKOFF_CONSOLE_UX1.md` gives the order (two sessions), the binaries to use (rebuilt from
+`3ds-ux1`), the corrections to these runbooks' build lines, and where each result is recorded.
+
+The "M1 HUD console check" (end of this file) was run on 2026-12-23: passed.
+
+## U1 console check (the deeper sky in stereo 3D; ~30 min, 9 launches plus the bench; when the user is at the console)
+
+**Not run yet** (written 2026-11-21 with the U1 build, branch `3ds-ux1`; spec `CITRO3D_DESIGN.md` section 7 "U1 - deeper sky", results
+`PERF.md` "UX1 U1 - deeper sky"). Question: how far back should the sky sit? Since the M9 fix it shifts `0.969 P` (5.8 px per eye
+at slider 1, the depth of the farthest walls); `stereo_sky N` puts it at `N/100 * P` per eye with a per-draw uniform for landscape
+draws only (nothing else moves). Candidates: **115 / 130 (the default) / 150** (6.9 / 7.8 / 9.0 px per eye at slider 1, total 13.8 / 15.6 /
+18.0 px against 11.6; about 0.43 / 0.49 / 0.57 degree at an assumed 35 cm, **UNVERIFIED**); **150 is the comfort ceiling**; the user picks the
+default. Setup and driving as in "M9 fix console check" (`$H/m1/run.sh` with `build-3ds-c3d-prof`, ftpd first for the card, then the
+netloader; tell the user before each launch which files go on the card), the New 3DS, HUD + Map, Framerate Target 60, **3D slider by
+hand, full**. **Press A at once at the menu.** The configs are on disk in `scripts/3ds/tests/c3d/`; put each as `/3ds/alephone/debug-c3d`.
+
+**1. The comparison** (4 launches, ~12 min): `u1-console-s0.cfg` (today's sky), `u1-console-s115.cfg`, `u1-console-s130.cfg`,
+`u1-console-s150.cfg` (all: the stereo defaults, `overlays 2`, hardware slider, only `stereo_sky` differs). The same level (L0), the
+same view and the same slider position every time: stand where the sky fills the upper half, with a wall edge or a window against it,
+turn slowly along the wall/sky edge, then walk. **The user judges:** (a) comfort at full slider (eye strain, doubling, any value that is
+too much), (b) **the seam beside the sky**: the fill's centre pass leaves the sky unshifted, so a depth-edge gap beside the sky shows sky
+offset by up to `s * P` (7.8 px at 130, 5.8 today); a texture seam there is the known cost (design "Known consequence"), (c) whether the
+sky now **reads as behind the farthest walls** and how far back is enough, (d) the sky's left and right edges at the screen border
+(no strip: `stereo_sky_edge` is on). Slider at half as well (everything scales linearly). **Record** the user's words per value, the
+chosen default, and `stereo final` `sky_sets` / `max` and `replay_discards 0` from each log.
+
+**2. Controls** (3 launches, ~8 min). (a) `u1-console-bleed.cfg` (`stereo_land_w 16777216` + `stereo_gaps 1` + `stereo_sky 130`: the sky's
+vertices carry `w = 2^24` again, so **a magenta sky is expected**, as 2026-11-15; if the sky is drawn, the new draw path masked the
+control and the next step is to look at why). (b) **The edge control, objective** (no eye-balling needed): `debug-perf-L0` (the L0 start
+view, sky at both upper corners) with `u1-console-noedge-s150.cfg` then `u1-console-edge-s150.cfg` as `debug-c3d` (both `stereo_sky 150`,
+slider forced to 100, fill 0, `stereo_gaps 1`; they differ only in `stereo_sky_edge 0` / `1`). Read the log's `[c3d] stereo_gaps:` lines
+(`edge columns E, ... edge8 F`: E counts the outer `stereo_gap_margin` = 11 columns at 150, F the fixed 8). **Pass:** the counts reproduce the
+Azahar ratio, about **87 per sample without the widened strip against about 6 with it** (`edge8`, the fixed 8-column count: 83 against 2; Azahar, `PERF.md` "UX1 U1"; a hitch every 30th
+stereo frame is expected). Visible, if one looks: with `stereo_sky_edge 0` a strip about **3 px wide per eye** at full slider (9 px sky shift
+against the 6 px strip) of the clear colour (magenta) at the view's edge over the sky's rows, left eye at the right edge and the right eye at
+the left edge; with `1` none.
+
+**3. T1** (1 launch, ~3 min): `u1-console-t1.cfg` (`stereo_cal`, `stereo_sky 130`, six quads; sixth = a landscape-keyed quad whose
+shift is `e * P * s` exactly). **Slider up (3D mode), or the fb counts stay 0** (the framebuffer check only counts in 3D mode with distinct buffers; `stereo_cal` forces P = 8 whatever the slider says, but the check needs the barrier on). **Pass:** 30 lines `stereo_cal: tex L 6/6 R 6/6 fb L 6/6 R 6/6` and `cal_frames=30 cal_complete=30`. This is
+the first hardware run of `w0' = 0` in the uniform (**UNVERIFIED on hardware**: R1's open question 5); if it fails, read which quad.
+
+**4. The bench @60** (1 launch per level, L0 / L6 / L20): `u1-console-bench-s130.cfg` (`quiet 1`, stereo defaults, `stereo_sky 130`) with
+`debug-perf-L<N>` as in "M9 fix console check" step 3, beside M9's console figures (60.54 / 60.46 @60 on L0 / L20) and `gpu_ms view`
+(M9: 3.84 ms for 4 passes; the added uniform writes are not pixel cost, expect within noise). **Pass:** fps >= 55, `direct final` >=
+95 %, `replay_discards` 0.
+
+**End:** ftpd: delete `/3ds/alephone/debug-c3d`, `/3ds/alephone/debug-perf` and any `screen-c3d-*` files. **Record** in `PERF.md`
+"UX1 U1 - deeper sky" (a "U1 - console" sub-section) and the chosen default: if it is not 130, change `Config::stereo_sky`'s default
+(`core/config.h`), its doc comment, the host-test line that checks it, the design text and `CLAUDE.md`'s state paragraph.
+
+## U2 console check (the bottom-screen main menu; ~25 min, 4 launches; when the user is at the console)
+
+**Not run yet** (written 2026-11-21 with the U2 build, branch `3ds-ux1`; spec and Azahar results `docs/3ds/MENU.md`, engine hooks
+`PATCHES.md` 57). Question: does the split menu work and look right on the hardware, and what does the top picture's fill cost at
+boot? Build: `build-3ds-u3/alephone.3dsx` (software, U2 + U3; **not** `build-3ds-u2`, which predates U2's critic fix) for launches 1-3, `build-3ds-c3d/alephone.3dsx` for launch 4. Driving as in
+"How to drive the console" (netloader, `3dslink -a IP` under `script -q`); no `debug-*` file on the card except where said.
+
+1. **Marathon 2, by hand** (~8 min). At the menu: the top screen shows the logo, the emblem and the nebula with the buttons filled in;
+   the bottom screen the big BEGIN NEW GAME and the grid. **The user judges** the top fill (does the darker patch where the buttons
+   were read as part of the picture?), the bottom look (the default theme's grey labels), the size of the touch targets with a finger
+   and with the stylus. Then: D-Pad through every cell (greyed REPLAY LAST / SAVE LAST skipped when there is no film); A on
+   PREFERENCES, close it; tap CREDITS, B through them; tap ABOUT, close; press QUIT, slide off, release (nothing); HOME, back;
+   close the lid, open it; tap BEGIN NEW GAME, play a few seconds (HUD + map below), quit to the menu (the menu is back below).
+   Pass: every step as in Azahar (`docs/3ds/research/u2-captures/m2-sw/`). From `log.txt`: the line `menu: top picture cleaned
+   (..., N ms)`: **the console cost of the fill** (Azahar 591 ms; it is on the boot path).
+2. **Wait at the menu for 30 s** (no input): the demo starts (its HUD and map below). Leave it with **D-Pad Right** (the menu is
+   back below), then A (BEGIN NEW GAME): the game must start with the magnum, not switched to the fists (critic round 1: a
+   swallowed release once left Next Weapon set). Then hold a finger on BEGIN NEW GAME, press HOME, come back, lift the finger:
+   nothing starts and the cell is not left pressed.
+3. **Infinity and Marathon 1** (`scenario.txt` = `MarathonInfinity`, then `Marathon`; ~4 min each): the menu, D-Pad and a tap on
+   PREFERENCES, BEGIN NEW GAME to the first frame. **The user judges** Infinity's fill and M1's logo-on-black.
+4. **GPU build, "GPU (experimental)" preference, 3D slider up** (~4 min): the menu is flat; menu -> game -> menu; HOME at the menu.
+
+Afterwards: put `scenario.txt` back to the user's own line; this check uses no `debug-*` file.
+
+## U3 console check (boot time; ~20 min, 3-6 boots; when the user is at the console)
+
+**Not run yet** (written 2026-11-22 with the U3 build, branch `3ds-ux1`; spec and Azahar results `PERF.md` "Boot time, UX1",
+patches `PATCHES.md` 58-60). Question: how much of the 13.6 s to "environment: sounds file" (CIA 0.1.0-beta1) is left, and does
+each change clear the 0.3 s bar? Builds: `build-3ds-u3/alephone.3dsx` (A-E; rebuild it from `3ds-ux1` first) and, as the
+reference, **`build-3ds/hw/ux1-ref/alephone-u2-4d5dc0108.3dsx`** (frozen, built from a clean worktree of the U2 commit; not
+`build-3ds-u2`, which was relinked with U3 in the tree). Check before the session:
+`arm-none-eabi-nm -C build-3ds/hw/ux1-ref/alephone-u2-4d5dc0108.elf | grep -c 'ReadDirectory.*, bool)'` prints 0. Through 3dslink both: the CIA reference in `build-3ds/hw/cia-0.1.0-beta1/log.txt` was a CIA boot, so
+the first pair is 3dslink against 3dslink. No `debug-*` file on the card. **Press A at the intro screen at once** (the goal is
+measured to `initialize_application() done`).
+
+1. Boot the reference, then U3; then U3 again (SD caches warm). Fetch `log.txt` (and `log.prev.txt`) after each.
+2. From the logs: `initialize_application() done`, and the steps "fonts and plugins" (from "base MML loaded"), "sounds file
+   opened", "terminals, shape handler", "environment: map file / shapes file / sounds file". Goal: **`initialize_application()`
+   done under 10 s** (model: ~5.6-5.9 s). Each of A (shapes steps), B (fonts and plugins), C (sounds steps), D (map file) must
+   save >= 0.3 s. E is spread over several steps and shares "environment: map file" with D: if in doubt, one boot of a build
+   without E decides; for it, revert **both** of E's fences in `open_res_file` (the plain-name-first block and the
+   `#ifndef A1_PLATFORM_3DS` around upstream's plain-name try): removing only the first never tries the plain name and every
+   MacBinary resource file fails to open.
+3. Quit a game to the menu once on each build: "finish_game" + the environment reload (model: 3.2 s -> ~0.6 s).
+4. Check: the Plugins list, a level with sound, the menu.
+5. Also read `menu: top picture cleaned (..., N ms)` (U2's fill on the boot path; the SD cache is the open point if > 0.3 s).
+
+## M1 HUD console check (Marathon 1's native HUD; ~40 min, 6 launches; when the user is at the console)
+
+**Run on the console 2026-12-23: passed** (steps 1-3 and 5; the optional step 4 not run; `M1_HUD.md` "Console"). (Written 2026-12-02, branch `3ds-m1`; design and Azahar results `M1_HUD.md`, engine hooks `PATCHES.md` 61-65,
+speed `PERF.md` "Marathon 1: the native HUD"). Questions: is the halved strip readable on the real bottom LCD; does M1 HUD + Map
+hold >= 55 fps @60 on the console; does the sensor show blips; **does a loaded game come back with the HUD drawn** (the one state
+phase 3 could not reach: `M1_HUD.md` "Phase 3 results", UNVERIFIED); does M1's level music play, and at what cost (the survey's
+open item 3, "Other scenarios" above). Independent of the UX1 checks: it can be its own session, or follow session B of
+`KICKOFF_CONSOLE_UX1.md` (`3ds-m1` contains all of `3ds-ux1`).
+
+Builds (from `3ds-m1`, rebuilt 2026-12-23 with patch 66, the no-sound music fix; 0 warnings): `build-3ds-c3d/alephone.3dsx` (C3D,
+release) for launches 1-3, `build-3ds-c3d-prof/alephone.3dsx` (C3D + profile) for the bench.
+If `Source_Files/` or `ports/3ds/` code changed after those builds, rebuild both and note the commit.
+Driving as in "How to drive the console". `H=/Users/dashielashie/Desktop/Aleph_3ds/build-3ds/hw`; keep logs in `$H/m1-console/`.
+
+**Card setup** (ftpd, before launch 1):
+1. Save the card's state to `$H/m1-console/card-before/`: `scenario.txt`, `Marathon Preferences` (if present), a listing of
+   `/3ds/alephone/`. Any `debug-*` file: copy it aside, delete it, tell the user.
+2. M1's data in `/3ds/alephone/Marathon/`. If missing, ask before uploading:
+   `scripts/3ds/sd-ftp.sh IP putdir data/Scenarios/Marathon /3ds/alephone/Marathon` (33 MB, several minutes). Leave its
+   `Plugins/Default HUD` in place: the native HUD replaces only its Lua (patch 63); its `FOV.mml` must still load.
+3. `scenario.txt` whose first non-comment line is `Marathon`.
+
+**1. The look, by hand** (build `build-3ds-c3d`, ~12 min). Default preferences (a new `Marathon Preferences` means HUD + Map
+and the GPU renderer). BEGIN NEW GAME. **The user judges** the strip at the top of the bottom screen against
+`build/m1hud/states-5/strips.png` (Azahar): the sensor and its bezel, the oxygen (blue) and shield (red) bars, the plaque,
+the inventory text and the weapon name at half size (readable?), the map below. Then: walk to the first monsters (red blips
+on the sensor, clipped to the circle, fading trails); fire, pick up ammo (the ammo rows and the inventory update); take
+damage (the shield bar drops); read a terminal (the HUD stays up, the terminal text is readable on the top screen); press
+SELECT (the map toggles). **Pass:** as in Azahar. From `log.txt`: no `[3ds] M1 HUD:` line (printed only when PICT 128 is
+missing or the sensor mounts are not 123x123).
+
+**2. Save and load** (same launch, ~5 min). Save at a pattern buffer (M1 saves only there; walk on from step 1 until one).
+Quit to the menu, CONTINUE SAVED GAME, load it. **Pass:** the first frame after the load shows the whole HUD (bars at the
+saved values, sensor, inventory, weapon), not an empty or M2-laid-out strip; firing and the sensor still update.
+This settles the UNVERIFIED point; record it in `M1_HUD.md`.
+
+**3. The Classic preference** (one launch, ~3 min). Preferences > Graphics > Bottom Screen = "Classic (HUD on Top)", ACCEPT,
+BEGIN NEW GAME. **Pass:** HUD + Map anyway (patch 64: M1 without a running Lua HUD), the same strip as step 1. Put the
+preference back to HUD + Map.
+
+**4. Optional: every HUD state** (one launch, ~8 min). ftpd: `scripts/3ds/sd-ftp.sh IP putdir "scripts/3ds/tests/plugins/M1 HUD
+Test" "/3ds/alephone/Marathon/Plugins/M1 HUD Test"`. BEGIN NEW GAME, then press SELECT 18 times, about 3 s apart, comparing each
+state with `strips.png` (the steps are listed at the head of its `m1hudtest.lua`; the player is invincible until the last
+step). After the terminal step (17), press A until the terminal closes and **wait 4 s** (a SELECT during "Disconnecting..." is
+lost). Step 18 goes to level 1, where the player dies 5 s in: the respawn indicator turns from red to green. Then delete the
+plugin folder (ftpd `rm` each file, or leave it to the end).
+
+**5. The bench @60** (build `build-3ds-c3d-prof`, 3 launches, ~10 min). Preferences: Framerate Target 60, HUD + Map (set once
+in launch 1 or here). `$H/sprint8/debug-perf-L0` / `-L6` / `-L20` as `/3ds/alephone/debug-perf` in turn; sound on (the console
+has its DSP firmware). **Pass:** `fps` >= 55, `gaps` 0, `hud` <= 0.5 ms. Compare with Azahar (59.81 / 59.86 / 59.76 fps, `hud`
+0.07 ms, `bottom` 2.27-2.40 ms) and with M2's console figures @60 (60.5 fps). Also record `audio` and whether the level
+music plays (M1 ships `Music/00-15.ogg`; the in-game Tremor decoding cost on the console is the survey's open item 3).
+
+**End:** ftpd: delete `/3ds/alephone/debug-perf`, the `M1 HUD Test` plugin folder, any `screen-perf-*` files; put `scenario.txt`
+and `Marathon Preferences` back from `card-before/` (unless the user keeps a setting); list the folder and compare. Kill stale
+`3dslink` processes. **Record** in `M1_HUD.md`, a new section "Console", and in `PERF.md`, "Marathon 1: the native HUD —
+console" (the bench table, `audio`, music yes/no); update this runbook's head line, `CLAUDE.md`'s state paragraph and the memory
+note `m1-support-status`. One commit, subject `3DS port: M1 HUD console: <one-line result>`, on `3ds-m1`. **Then ask the user**
+whether to merge `3ds-m1` (and into which branch: `3ds-ux1` or, after UX1's merge, `3ds-port`). A defect found on the console:
+record it, stop that step, tell the user, and ask before fixing.

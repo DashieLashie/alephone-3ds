@@ -72,6 +72,9 @@ struct ViewOptions
 	bool stereo = false;
 	float P = 0.0f, w0 = 1024.0f, near = 1.0f;
 	bool fill = true;
+	// UX1 U1 (design 7, "U1 - deeper sky"): s = stereo_sky / 100, 0 = off. On a shifted pass (x != 0) a landscape draw is issued
+	// with the uniform (x * s, 0, -near, 0): the bracket is exactly 1 for every w, so the sky moves s * P per eye.
+	float sky = 0.0f;
 	bool init_right = false;
 	// M9 part 2, test only. flat: the lit/textured TEV is not built, stage 0 is the vertex colour (stereo_cal's quads).
 	// gaps (stereo_gaps): on a stereo frame both eye textures are cleared to opaque magenta before the first draw (the

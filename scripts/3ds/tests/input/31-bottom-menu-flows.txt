@@ -1,0 +1,38 @@
+# UX1 U2 (docs/3ds/MENU.md), the hand-offs: the attract demo and back, a game and back to the menu, a finger
+# held across HOME. Marathon 2. Cell centres as in 30-bottom-menu.txt.
+wait 2500
+screens u2f-menu
+log --- no input for 33 s: the attract demo starts ---
+wait 33000
+screens u2f-demo
+log --- D-Pad Right ends the demo (the press reaches the engine, its release must too) ---
+tap RIGHT
+wait 3500
+screens u2f-after-demo
+log --- A: BEGIN NEW GAME (the cursor is back on it); the weapon must still be the magnum ---
+tap A
+wait 3000
+tap A
+wait 15000
+screens u2f-game
+log --- START, A (yes): back to the menu ---
+tap START
+wait 1500
+screens u2f-quit-dialog
+tap A
+wait 5000
+screens u2f-back-at-menu
+log --- finger down on BEGIN NEW GAME, HOME 2 s, finger up afterwards: nothing starts ---
+touch 160 37
+wait 300
+home 2000
+wait 1500
+untouch
+wait 1500
+screens u2f-after-home-held
+log --- the menu still answers: D-Pad Down ---
+tap DOWN
+wait 500
+screens u2f-still-alive
+quit
+wait 4000

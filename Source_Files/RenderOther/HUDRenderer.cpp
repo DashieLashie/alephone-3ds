@@ -68,6 +68,11 @@ bool HUD_Class::update_everything(short time_elapsed)
 			if (dynamic_world->player_count > 1)
 				draw_message_area(time_elapsed);
 		}
+#ifdef A1_PLATFORM_3DS
+		// PATCHES.md 61 (docs/3ds/M1_HUD.md): upstream draws no C++ HUD for M1; the port draws one
+		else if (a1_3ds::m1_hud_update(*this, time_elapsed))
+			ForceUpdate = true;
+#endif
 	}
 	else
 	{

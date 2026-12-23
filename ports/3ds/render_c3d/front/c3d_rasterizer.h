@@ -55,11 +55,15 @@ public:
 	// M9 fix (design 7, "M9 fix: the edge strip"): edge_px > 0 continues every primitive the engine clipped at the view's
 	// left or right edge by that many pixels on stereo frames (core/stereo.h stereo_edge_strip), so a shifted eye has
 	// content at its edges; 0 = M9's behaviour.
-	void set_stereo(bool on, float weapon_w, int edge_px = 0)
+	// UX1 U1 (design 7, "U1 - deeper sky"): land_edge_px is the strip width of landscapes, whose shift is s * P (stereo_sky);
+	// negative = the same as edge_px (stereo_sky 0: M9 fix's behaviour).
+	void set_stereo(bool on, float weapon_w, int edge_px = 0, int land_edge_px = -1)
 	{
 		stereo_ = on;
 		weapon_w_ = weapon_w;
 		edge_ = on && edge_px > 0 ? edge_px : 0;
+		const int l = land_edge_px < 0 ? edge_px : land_edge_px;
+		land_edge_ = on && l > 0 ? l : 0;
 	}
 	// Edge strips drawn / not drawn (attributes not finite past the edge, or no ring room). Not reset by set_target.
 	// M9 fix, sky diagnostic (test key stereo_land_w): a landscape's w on stereo frames; 0 = kWLandStereo (core/stereo.h).
@@ -162,6 +166,7 @@ private:
 	float weapon_w_ = 1024.0f;
 	unsigned w_low_ = 0, stereo_vertices_ = 0;
 	int edge_ = 0;
+	int land_edge_ = 0;   // U1: the strip width of a landscape polygon (edge_ when stereo_sky is off)
 	float land_w_ = 0.0f;
 	unsigned edge_strips_ = 0, edge_skipped_ = 0;
 
