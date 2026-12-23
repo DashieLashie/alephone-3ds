@@ -3,9 +3,10 @@
 (`/Users/dashielashie/Desktop/Aleph_3ds`, branch **`3ds-ux1`**. Written 2026-11-30 after UX1 was built and Azahar-gated
 (`KICKOFF_UX1.md`, `research/UX1-DECISIONS.md`). Earlier kickoffs of a similar shape: `KICKOFF_UX1.md`, `KICKOFF_M9_FIX.md`.)
 
-**Updated 2026-12-23** for the Marathon 1 work: the checkout is now on **`3ds-m1`**, which contains all of `3ds-ux1` plus
-the native M1 HUD (`PATCHES.md` 61-65) and the no-sound music fix (66). "Binaries" below is rewritten for that, and there is a
-third session, **M1** ("Two sessions" below). Commits from these checks go on `3ds-m1`; the merge question covers both branches.
+**Updated 2026-12-23** for the Marathon 1 work: everything is now merged into **`3ds-port`** (user, the same day): UX1,
+the native M1 HUD (`PATCHES.md` 61-65), the no-sound music fix (66) and the 60 fps default (67). "Binaries" below is rewritten for that, and there is a
+third session, **M1** ("Two sessions" below). Commits from these checks go on `3ds-port`; the merge and beta2 questions below are settled
+(beta2 is out with the stats hitch fix only; the next release is beta3).
 
 ---
 
@@ -61,7 +62,7 @@ Ask me which session to start with. Before each launch, tell me which files go o
 
 ## Binaries (updated 2026-12-23)
 
-The build directories build from the live tree, now `3ds-m1`. The C3D builds were rebuilt on 2026-12-23 and hold M1's HUD and
+The build directories build from the live tree, now `3ds-port`. The C3D builds were rebuilt on 2026-12-23 and hold M1's HUD and
 patch 66 on top of UX1; the M2 code paths are the same (M1's hooks act only with M1 shapes). Say so in the UX1 records.
 **Do not rebuild `build-3ds-u3`:** it is the build of 2026-11-22, UX1 without M1, and the matching partner of U3's frozen
 reference; a rebuild would put the M1 code into one side of the comparison only.

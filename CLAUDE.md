@@ -10,13 +10,15 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
 - **2026-11-17: `stage10-c3d` merged into `3ds-port`** (`19cf68747`) for the first release; the Renderer preference now
   defaults to GPU (`24e827ede`); M7 dropped (cheaper AA ideas in `NEXT-SPRINT.md`). Releases: `docs/3ds/RELEASE.md`,
   `scripts/3ds/make-release.sh VERSION` (3dsx zip + CIA). The stage 10 notes below are kept as history.
-- **UX1 on branch `3ds-ux1` (2026-11-22, not merged, not pushed):** U1 deeper sky (`stereo_sky` 130), U2 bottom-screen main
+- **2026-12-23: `3ds-m1` (with all of `3ds-ux1`) merged into `3ds-port`**, not pushed; new work goes on `3ds-port`. The fork's `3ds-port` is at
+  `0.1.0-beta2` (`97ecf4914`: beta1 + the stats hitch fix, `RELEASE.md`). Framerate Target defaults to 60 on a New 3DS with the GPU (`PATCHES.md` 67).
+- **UX1 (built 2026-11-22, merged 2026-12-23):** U1 deeper sky (`stereo_sky` 130), U2 bottom-screen main
   menu (`MENU.md`, `PATCHES.md` 57), U3 boot time (`PATCHES.md` 58-60); all Azahar-gated and critic-approved. **The console checks
   (U1-U3 plus the open M9 fix / M8 / M6b ones) are pending: start from `docs/3ds/KICKOFF_CONSOLE_UX1.md`.**
-- **Marathon 1 on branch `3ds-m1` (from `3ds-ux1`, 2026-11-30, not merged, not pushed):** a native C++ M1 HUD replaces the
+- **Marathon 1 (merged 2026-12-23):** a native C++ M1 HUD replaces the
   stock Lua "Default HUD" (~220 ms/frame): drawn at M1's 640x480 coordinates into `HUD_Buffer`, cut into a bottom-screen strip
   (`PATCHES.md` 61-65, `ports/3ds/source/hud_m1_3ds.cpp`). Gates 0-3 passed in Azahar (M1 HUD + Map @60 59.8 fps; every HUD state
-  captured, `M1 HUD Test` plugin); phase 4 docs done 2026-12-02. **Console check passed 2026-12-23** (60.5 fps on L0/L6/L20, save/load; `M1_HUD.md` "Console"); the merge is the user's call. Design, gates and results: `docs/3ds/M1_HUD.md`. The level music reload without a DSP
+  captured, `M1 HUD Test` plugin); phase 4 docs done 2026-12-02. **Console check passed 2026-12-23** (60.5 fps on L0/L6/L20, save/load; `M1_HUD.md` "Console"). Design, gates and results: `docs/3ds/M1_HUD.md`. The level music reload without a DSP
   firmware is fixed (`PATCHES.md` 66, 2026-12-23).
 - Upstream base: tag `release-20260930` (`fc4c274`, v1.11.1). Port branch: **`3ds-port`** (checked out in the main
   checkout, `/Users/dashielashie/Desktop/Aleph_3ds`). There is no local `main`.
