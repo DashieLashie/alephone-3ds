@@ -2256,9 +2256,9 @@ phase 3 could not reach: `M1_HUD.md` "Phase 3 results", UNVERIFIED); does M1's l
 open item 3, "Other scenarios" above). Independent of the UX1 checks: it can be its own session, or follow session B of
 `KICKOFF_CONSOLE_UX1.md` (`3ds-m1` contains all of `3ds-ux1`).
 
-Builds (from `3ds-m1`; the code is that of `f6a4a2fb3`, later commits are tests and docs): `build-3ds-c3d/alephone.3dsx` (C3D,
-release, rebuilt 2026-12-02; 0 warnings) for launches 1-3, `build-3ds-c3d-prof/alephone.3dsx` (C3D + profile) for the bench.
-Before the session `git diff --stat 667de7c07 HEAD -- Source_Files ports` prints nothing, or rebuild both and note the commit.
+Builds (from `3ds-m1`, rebuilt 2026-12-23 with patch 66, the no-sound music fix; 0 warnings): `build-3ds-c3d/alephone.3dsx` (C3D,
+release) for launches 1-3, `build-3ds-c3d-prof/alephone.3dsx` (C3D + profile) for the bench.
+If `Source_Files/` or `ports/3ds/` code changed after those builds, rebuild both and note the commit.
 Driving as in "How to drive the console". `H=/Users/dashielashie/Desktop/Aleph_3ds/build-3ds/hw`; keep logs in `$H/m1-console/`.
 
 **Card setup** (ftpd, before launch 1):

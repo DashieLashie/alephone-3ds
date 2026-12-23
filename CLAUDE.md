@@ -16,8 +16,8 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
 - **Marathon 1 on branch `3ds-m1` (from `3ds-ux1`, 2026-11-30, not merged, not pushed):** a native C++ M1 HUD replaces the
   stock Lua "Default HUD" (~220 ms/frame): drawn at M1's 640x480 coordinates into `HUD_Buffer`, cut into a bottom-screen strip
   (`PATCHES.md` 61-65, `ports/3ds/source/hud_m1_3ds.cpp`). Gates 0-3 passed in Azahar (M1 HUD + Map @60 59.8 fps; every HUD state
-  captured, `M1 HUD Test` plugin); phase 4 docs done 2026-12-02. **The console check is pending:** `NEXT-SPRINT.md` "M1 HUD console check". Design, gates and results: `docs/3ds/M1_HUD.md`. Benchmark M1 with `AUDIO=1` (`PERF.md`: without
-  a DSP firmware the level music reloads every frame).
+  captured, `M1 HUD Test` plugin); phase 4 docs done 2026-12-02. **The console check is pending:** `NEXT-SPRINT.md` "M1 HUD console check". Design, gates and results: `docs/3ds/M1_HUD.md`. The level music reload without a DSP
+  firmware is fixed (`PATCHES.md` 66, 2026-12-23).
 - Upstream base: tag `release-20260930` (`fc4c274`, v1.11.1). Port branch: **`3ds-port`** (checked out in the main
   checkout, `/Users/dashielashie/Desktop/Aleph_3ds`). There is no local `main`.
 - Stages 0-7 are done and passed on a real **New 3DS** (Marathon 2 plays to the end of level 1+, controls, audio,
@@ -85,7 +85,7 @@ Host (Linux, Docker) builds and the preprocessor check: `docs/3ds/AUDIT.md` sect
 2. **Every engine edit** (anything under `Source_Files/`) is fenced with `#ifdef A1_PLATFORM_3DS`, gets a numbered
    entry in `docs/3ds/PATCHES.md`, and passes the non-3DS check:
    `scripts/3ds/host-baseline/ppcheck.sh "<changed files>" "<TUs>"` (Docker). IDENTICAL is the goal; DIFFER is fine only
-   if the printed normalised line count is 0 (just `__LINE__` shifts). Next free patch numbers: 45 is M0's, 46 M2's, 47 M6's, 48 M8's (all used); 49-55 are used or taken (55: B-b, merged into `stage10-c3d` 2026-11-07), 56 is Brightness removed (`3ds-port`, carried here); 57-60 are UX1's (`3ds-ux1`); 61-65 are Marathon 1's (`3ds-m1`, 64 reserved for its phase 2); take 66+ for anything else.
+   if the printed normalised line count is 0 (just `__LINE__` shifts). Next free patch numbers: 45 is M0's, 46 M2's, 47 M6's, 48 M8's (all used); 49-55 are used or taken (55: B-b, merged into `stage10-c3d` 2026-11-07), 56 is Brightness removed (`3ds-port`, carried here); 57-60 are UX1's (`3ds-ux1`); 61-65 are Marathon 1's and 66 the no-sound music fix (`3ds-m1`); take 67+ for anything else.
 3. Port code goes in `ports/3ds/`. Engine TUs never include `<3ds.h>` (libctru's `u8`, `Handle`... must not leak).
 4. **Azahar first, then the console.** Record results in the stage's doc in the style of the existing ones.
    Azahar results are labelled "Azahar — non-authoritative".

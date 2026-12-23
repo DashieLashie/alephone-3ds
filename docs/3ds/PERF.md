@@ -2769,7 +2769,7 @@ second), which may inflate every zone by up to ~40 %; on the console it runs on 
 **Music, no sound device:** without `dspfirm.cdc` (`--no-dspfirm`, the bench's default), `Music::Idle()` reopens the
 level track every frame, because `OpenALManager::PlayMusic` returns nothing while audio is inactive (323 opens of
 `07.ogg` in ~322 frames). That drops M1 to 2.4-2.9 fps even without a HUD. The same M2 runs opened their track only once (why M2
-escapes is not yet understood). Until it is fixed, benchmark M1 with `AUDIO=1`.
+escapes is not yet understood). **Fixed 2026-12-23** (`PATCHES.md` 66, below); builds before it need `AUDIO=1` for M1.
 
 ## Marathon 1: the native HUD (Azahar — non-authoritative, 2026-11-30)
 
@@ -2778,3 +2778,15 @@ The C++ M1 HUD (`docs/3ds/M1_HUD.md`, `PATCHES.md` 61-65) replaces the stock Lua
 L0 / L6 / L20, busy 14.84 / 14.14 / 14.90 ms, `hud` 0.07 ms, `bottom` 2.27-2.40 ms: the same as M1 with no HUD at all
 (`spike-m1-nohud-audio.txt`, 59.76-59.86 fps). The Lua HUD's ~220 ms per frame is gone. A Classic preference gives the same
 (patch 64). M2 HUD + Map @60 unchanged (`m1hud-p1-m2-hudmap.txt` against `spike-m2-hudmap.txt`, busy within 1.1 %).
+
+## Marathon 1: music without a sound device (patch 66, Azahar — non-authoritative, 2026-12-23)
+
+M1 L0, HUD + Map @60, `build-3ds-c3d-prof`, 1 run each, settle 4 s, measure 8 s (`build/perf/music66-*.txt`):
+
+| Build, sound | fps | frame (ms) | `other` (ms) | `audio` (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| before, no DSP firmware | 2.48 | 402.45 | 387.55 | 0.00 |
+| after, no DSP firmware | **59.74** | 16.74 | 0.67 | 0.00 |
+| after, sound on | 59.74 | 16.74 | 0.67 | 6.77 |
+
+With sound on nothing changes: `audio` was 6.79 ms on L0 before (`m1hud-p2-hudmap.txt`).

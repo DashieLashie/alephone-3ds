@@ -79,6 +79,7 @@ reserved there for the engine hooks of M6 and M8, and are now used).
 | 58 | `Source_Files/Files/resource_manager.cpp` | UX1 U3 A, D, E: the resource header check in 64 bits; a resource map read in one block; the plain file name tried first | none |
 | 59 | `Source_Files/XML/Plugins.cpp`, `Files/FileHandler.cpp`, `FileHandler.h` | UX1 U3 B: the plugin scan does not search below a plugin's own folder and reads no modification times | a plugin nested inside another plugin's folder is not found |
 | 60 | `Source_Files/Sound/SoundFile.cpp` | UX1 U3 C: a sound definition's headers read on first use, not all at every open | none |
+| 66 | `Source_Files/Sound/Music.cpp`, `OpenALManager.h` | level music is not reopened on every frame without an audio device | none |
 
 The complete list of stubs and lost functionality, including items not tied
 to a source patch (libsndfile codecs, Lua/newlib behaviour), is the table in
@@ -1299,3 +1300,16 @@ calls it, and only when `shapes_file_is_m1()`: Marathon 2 and Infinity take upst
 motion_sensor.cpp" "HUDRenderer.cpp game_window.cpp lua_hud_script.cpp motion_sensor.cpp HUDRenderer_SW.cpp"`, both
 volumes): `HUDRenderer.cpp`, `game_window.cpp`, `motion_sensor.cpp`, `HUDRenderer_SW.cpp` IDENTICAL; `lua_hud_script.cpp`
 **DIFFER: 12 lines, 0 with numbers normalised** (only `__LINE__` shifts); `-fsyntax-only` exit 0, 0 diagnostics in all ten.
+
+## Level music without an audio device (66)
+
+Added 2026-12-23 on branch `3ds-m1`.
+
+66. **`Sound/Music.cpp` `Music::Idle()`, `Sound/OpenALManager.h`.** With no audio device (no `dspfirm.cdc`) `PlayMusic()` returns
+    nothing, so the level slot never counts as playing and `LoadLevelMusic()` opened the track again on every frame (~385 ms in
+    Azahar). It affects a scenario with level music: Marathon 1. The load now also needs the new accessor
+    `OpenALManager::IsProcessingAudio()` (`process_audio_active`), asked on every call, so the music starts if audio starts later.
+    Fades and the other slots are untouched. Figures: `PERF.md` "Marathon 1: music without a sound device".
+
+**Non-3DS check** (2026-12-23, `ppcheck.sh "Music.cpp OpenALManager.h" "Music.cpp OpenALManager.cpp SoundManager.cpp"`, both
+volumes): all IDENTICAL; `-fsyntax-only` exit 0, 0 diagnostics in all six.

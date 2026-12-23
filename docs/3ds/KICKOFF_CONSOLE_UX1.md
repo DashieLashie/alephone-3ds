@@ -3,6 +3,10 @@
 (`/Users/dashielashie/Desktop/Aleph_3ds`, branch **`3ds-ux1`**. Written 2026-11-30 after UX1 was built and Azahar-gated
 (`KICKOFF_UX1.md`, `research/UX1-DECISIONS.md`). Earlier kickoffs of a similar shape: `KICKOFF_UX1.md`, `KICKOFF_M9_FIX.md`.)
 
+**Updated 2026-12-23** for the Marathon 1 work: the checkout is now on **`3ds-m1`**, which contains all of `3ds-ux1` plus
+the native M1 HUD (`PATCHES.md` 61-65) and the no-sound music fix (66). "Binaries" below is rewritten for that, and there is a
+third session, **M1** ("Two sessions" below). Commits from these checks go on `3ds-m1`; the merge question covers both branches.
+
 ---
 
 This session runs **the pending console checks** of the Aleph One 3DS port with me at the console. Nothing here is built
@@ -49,13 +53,21 @@ an SD cache of the cleaned picture if the console shows > 0.3 s); U3's saving pe
 - **Session B (boot, menu, preference): 3, 4, 5, 6.** U3 first, while the Preferences file is untouched (U3 compares boots); then
   U2; then M8 and M6b, which change the Preferences.
 
+- **Session M1 (Marathon 1, ~40 min, 6 launches):** `NEXT-SPRINT.md` "M1 HUD console check", independent of the other two; it has
+  its own builds, card setup and records. **The user chose to run it first (2026-12-23).** It needs M1's data on the card, which
+  U2 step 3 can then reuse.
+
 Ask me which session to start with. Before each launch, tell me which files go on the card and what to do with the console.
 
-## Binaries (rebuilt from `3ds-ux1` HEAD `a46ab0b1b` on 2026-11-30)
+## Binaries (updated 2026-12-23)
 
-The build directories rebuild from the live tree. **Before a session, check the tree is clean and that no code changed since
-the builds:** `git diff --stat a46ab0b1b HEAD -- Source_Files ports` prints nothing (commits after it are docs only). If it
-prints anything, rebuild (`cmake --build <dir>`) and note the commit in the results.
+The build directories build from the live tree, now `3ds-m1`. The C3D builds were rebuilt on 2026-12-23 and hold M1's HUD and
+patch 66 on top of UX1; the M2 code paths are the same (M1's hooks act only with M1 shapes). Say so in the UX1 records.
+**Do not rebuild `build-3ds-u3`:** it is the build of 2026-11-22, UX1 without M1, and the matching partner of U3's frozen
+reference; a rebuild would put the M1 code into one side of the comparison only.
+Before a session, `git status --short -- Source_Files ports` prints nothing, and
+`git log -1 --format=%cd -- Source_Files ports/3ds/source ports/3ds/include ports/3ds/render_c3d/core` names no code change later
+than the C3D builds (`ls -l build-3ds-c3d*/alephone.3dsx`); otherwise rebuild those two.
 
 | Build | Options | Used by |
 | --- | --- | --- |
@@ -71,7 +83,7 @@ Corrections to the runbooks' build lines:
 - **M9 fix, M8, M6b** name the tags they were written for (`port-stage10-M8`, ...): use `build-3ds-c3d-prof` at HEAD instead;
   everything they test is in it. On this branch the sky sits at `stereo_sky 130` in every config that does not set it (all the
   `m9*` configs): the M9 fix figures are therefore with the deeper sky. Say so in the record.
-- **U3**: the runbook says to rebuild `build-3ds-u3` first. Done 2026-11-30; check the reference before the session:
+- **U3**: the runbook says to rebuild `build-3ds-u3` first. **Don't** (above); check the reference before the session:
   `$DEVKITARM/bin/arm-none-eabi-nm -C build-3ds/hw/ux1-ref/alephone-u2-4d5dc0108.elf | grep -c 'ReadDirectory.*, bool)'` prints
   0, and the same on `build-3ds-u3/alephone.elf` prints at least 1 (the positive control). A copy of the reference is in
   `~/Documents/Aleph_3ds-backups/ux1-ref/`.
@@ -79,7 +91,8 @@ Corrections to the runbooks' build lines:
   ("switch on in the dialog") first needs Renderer = Software, ACCEPT, relaunch, then the switch to GPU as written. Step 3
   (Brightness) is obsolete: skip it, as the runbook says.
 
-Helpers: `H=/Users/dashielashie/Desktop/Aleph_3ds/build-3ds/hw` (not in git). `$H/m1/run.sh` (launch + transcript),
+Helpers: `H=/Users/dashielashie/Desktop/Aleph_3ds/build-3ds/hw` (not in git). `$H/m1/run.sh BUILD TAG` (launch + transcript; until
+2026-12-23 it sent the old `stage10-c3d` worktree's build, now the main checkout's; `W=DIR` overrides),
 `$H/sprint8/debug-perf-L0` / `-L6` / `-L20` (benchmark flag files). C3D configs: `scripts/3ds/tests/c3d/*.cfg`, each copied to
 the card as `/3ds/alephone/debug-c3d`. Plugins: `scripts/3ds/tests/plugins/` (Fade Test, Liquid Test, Terminal Test).
 Card access: `scripts/3ds/sd-ftp.sh IP ls|get|put|putdir|touch|rm|mv`. Keep logs and transcripts in `$H/ux1-console/`.

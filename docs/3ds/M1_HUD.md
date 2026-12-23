@@ -230,4 +230,4 @@ the test plugin, and the bench @60 on L0/L6/L20 with level music. Results go in 
 - Speed on the console: every figure above is Azahar's. M2's HUD path, which this one mirrors, costs the same on both.
 - Level music in game: M1 is the first scenario that decodes Ogg music while playing; its cost on the console is unmeasured.
 - The Lua reference is drawn with alpha blits: no difference showed up at gate 1 (only the kept weapon-name offset).
-- Out of scope: the no-sound music reload (`PERF.md`), a faithful Classic, other Lua HUD plugins, Infinity.
+- Out of scope: a faithful Classic, other Lua HUD plugins, Infinity.
