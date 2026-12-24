@@ -10,8 +10,8 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
 - **2026-11-17: `stage10-c3d` merged into `3ds-port`** (`19cf68747`) for the first release; the Renderer preference now
   defaults to GPU (`24e827ede`); M7 dropped (cheaper AA ideas in `NEXT-SPRINT.md`). Releases: `docs/3ds/RELEASE.md`,
   `scripts/3ds/make-release.sh VERSION` (3dsx zip + CIA). The stage 10 notes below are kept as history.
-- **2026-12-23: `3ds-m1` (with all of `3ds-ux1`) merged into `3ds-port`**, not pushed; new work goes on `3ds-port`. The fork's `3ds-port` is at
-  `0.1.0-beta2` (`97ecf4914`: beta1 + the stats hitch fix, `RELEASE.md`). Framerate Target defaults to 60 on a New 3DS with the GPU (`PATCHES.md` 67).
+- **2026-12-23: `3ds-m1` (with all of `3ds-ux1`) merged into `3ds-port`** and pushed to the fork (2026-12-24); new work goes on `3ds-port`.
+  Latest release: `0.1.0-beta2` (`97ecf4914`, before the merge: beta1 + the stats hitch fix, `RELEASE.md`). Framerate Target defaults to 60 on a New 3DS with the GPU (`PATCHES.md` 67).
 - **UX1 (built 2026-11-22, merged 2026-12-23):** U1 deeper sky (`stereo_sky` 130), U2 bottom-screen main
   menu (`MENU.md`, `PATCHES.md` 57), U3 boot time (`PATCHES.md` 58-60); all Azahar-gated and critic-approved. **The console checks
   (U1-U3 plus the open M9 fix / M8 / M6b ones) are pending: start from `docs/3ds/KICKOFF_CONSOLE_UX1.md`.**
