@@ -1,5 +1,8 @@
 # Task: next sprint of the Aleph One 3DS port: finish HUD + Map, then the open items
 
+**Current state and next steps (2026-12-24): `KICKOFF_CONSOLE_UX1.md` "Where things stand".** This file is the sprint's history, the
+backlog and the runbooks.
+
 Repo: /Users/dashielashie/Desktop/Aleph_3ds, branch `3ds-port`. Aleph One
 (Marathon engine) is ported to the Nintendo 3DS; stages 1-7 are done and documented in
 `docs/3ds/`. The user tests on a New 3DS. This sprint has two parts: **A** finishes work
@@ -2148,9 +2151,8 @@ lines beside the M9 rows.
 
 ## Pending console checks: start from `KICKOFF_CONSOLE_UX1.md`
 
-As of 2026-11-30 the open console checks are U1, U2, U3 (below), the rest of "M9 fix console check", "M8 console check" and
-"M6b console check". `docs/3ds/KICKOFF_CONSOLE_UX1.md` gives the order (two sessions), the binaries to use (rebuilt from
-`3ds-ux1`), the corrections to these runbooks' build lines, and where each result is recorded.
+As of 2026-12-24 the open console checks are U1, U2, U3 (below), the rest of "M9 fix console check", "M8 console check" and
+"M6b console check". `docs/3ds/KICKOFF_CONSOLE_UX1.md` gives the order (two sessions), the binaries to use, the corrections to these runbooks' build lines, and where each result is recorded.
 
 The "M1 HUD console check" (end of this file) was run on 2026-12-23: passed.
 
@@ -2228,7 +2230,7 @@ Afterwards: put `scenario.txt` back to the user's own line; this check uses no `
 
 **Not run yet** (written 2026-11-22 with the U3 build, branch `3ds-ux1`; spec and Azahar results `PERF.md` "Boot time, UX1",
 patches `PATCHES.md` 58-60). Question: how much of the 13.6 s to "environment: sounds file" (CIA 0.1.0-beta1) is left, and does
-each change clear the 0.3 s bar? Builds: `build-3ds-u3/alephone.3dsx` (A-E; rebuild it from `3ds-ux1` first) and, as the
+each change clear the 0.3 s bar? Builds: `build-3ds-u3/alephone.3dsx` (A-E; **do not rebuild it**: `KICKOFF_CONSOLE_UX1.md` "Binaries") and, as the
 reference, **`build-3ds/hw/ux1-ref/alephone-u2-4d5dc0108.3dsx`** (frozen, built from a clean worktree of the U2 commit; not
 `build-3ds-u2`, which was relinked with U3 in the tree). Check before the session:
 `arm-none-eabi-nm -C build-3ds/hw/ux1-ref/alephone-u2-4d5dc0108.elf | grep -c 'ReadDirectory.*, bool)'` prints 0. Through 3dslink both: the CIA reference in `build-3ds/hw/cia-0.1.0-beta1/log.txt` was a CIA boot, so

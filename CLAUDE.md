@@ -32,7 +32,7 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
   comparisons (the 1 Hz stats print costs one ~60 ms frame a second; off without a file since 2026-12-23); Brightness was removed from the options (`PATCHES.md` 56).
   Another session may run Azahar on the same emulated card: take `~/Applications/Azahar-2126.2/user/.run-lock`
   (mkdir/rmdir) around every run.
-- Nothing is pending on `3ds-port`: the "Catch-up runbook (stage 3)" in `NEXT-SPRINT.md` (a sprint stage, not port
+- **Next steps and the console card's state: `docs/3ds/KICKOFF_CONSOLE_UX1.md` "Where things stand".** The "Catch-up runbook (stage 3)" in `NEXT-SPRINT.md` (a sprint stage, not port
   stage 3) was run on the console on 2026-10-18. Its optional leftovers are in the backlog.
 - Hardware: one **New 3DS / New 2DS**. Every Old 3DS figure comes from Azahar's Old 3DS mode and is unverified.
 
@@ -40,7 +40,7 @@ The upstream `README.md` is about the desktop engine. The port's history, decisi
 
 - Two remotes. `origin` is **upstream Aleph One** (`Aleph-One-Marathon/alephone`): read-only for us, never push to it and
   never open PRs against it. `alephone-3ds` is **the user's fork** (`github.com/DashieLashie/alephone-3ds`), where the
-  port is published: as of 2026-11-16 it holds `3ds-port`, `stage10-c3d`, `stage10-bb` and every tag `port-stage10-P1`, `-B`, `-M0` ... `-M9`, all in step with the local branches.
+  port is published: it holds `3ds-port` (2026-12-24, with UX1 and M1), the release tags `3ds-v0.1.0-beta1` / `-beta2`, `stage10-c3d`, `stage10-bb` and the tags `port-stage10-P1`, `-B`, `-M0` ... `-M9`. `3ds-ux1` and `3ds-m1` are local only (merged).
   Pushing to the fork is allowed, but it is outward-facing: do it only when the user asks (or has said to, for the
   task at hand), push the branch you worked on, never force-push, and never push to `origin`. The clone is shallow
   (boundary `fc4c274`); the fork accepts pushes as is.
@@ -196,7 +196,7 @@ netloader can't run at once. Full procedure: `NEXT-SPRINT.md` "How to drive the 
 | `ENVIRONMENT.md` | toolchain versions, install steps, setup problems |
 | `CITRO3D_DESIGN.md`, `KICKOFF_PROMPT.md` | stage 10 |
 | `KICKOFF_UX1.md`, `MENU.md`, `KICKOFF_CONSOLE_UX1.md` | UX1 (sky, bottom-screen menu, boot time); the pending console checks, order and binaries |
-| `M1_HUD.md` | Marathon 1 support (branch `3ds-m1`): the native C++ M1 HUD, design and gates |
+| `M1_HUD.md` | Marathon 1 support (merged 2026-12-23): the native C++ M1 HUD, design, gates, console result |
 | `BUNDLE_DATA.md` | future milestone (after Marathon 1): Marathon 2 data bundled in romfs, SD card still wins |
 | `devkitpro-3dsx-ld-report.md` | draft bug report for the exidx bug (not filed: outward-facing) |
 

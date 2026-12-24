@@ -1,4 +1,4 @@
-# A native HUD for Marathon 1 (branch `3ds-m1`)
+# A native HUD for Marathon 1 (branch `3ds-m1`, merged into `3ds-port` 2026-12-23)
 
 Status: **gate 0 passed** (2026-11-30, the user chose the "plaque" layout); **gate 1 passed** (2026-11-30, the user kept
 the 1 px weapon-name offset); **gate 2 passed in Azahar** (2026-11-30, below); phases 0-2 committed (`f6a4a2fb3`); **phase 3 run** (2026-11-30, Azahar,
